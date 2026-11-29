@@ -25,3 +25,10 @@
   --transition-duration: 200ms;
   --transition-timing: cubic-bezier(0.4, 0, 0.2, 1);
 }
+
+/* Native controls match active Atlassian theme cleanly */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ds-background-brand-bold);
+  cursor: pointer;
+}

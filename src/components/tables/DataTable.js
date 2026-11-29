@@ -32,6 +32,8 @@ const DataTable = ({
   scrollToItem = null, // Item to scroll to based on identifier
   showActions = true, // Configuration to show/hide actions column
   customData = null, // Additional data for custom rendering (e.g., bill statuses)
+  embedded = false, // Seamless mode when nested inside an .ads-panel
+  getRowStyle = null, // Optional (item) => React.CSSProperties for custom row highlighting
 }) => {
   const [sortField, setSortField] = useState(
     columns.length > 0 ? columns[0].key : ""
@@ -483,10 +485,40 @@ const DataTable = ({
       : sortedData;
   };
 
-  // Get sort icon
+  // Crisp ADS SVG sort indicator (replaces loud OS emoji)
   const getSortIcon = (field) => {
-    if (sortField !== field) return "↕️";
-    return sortDirection === "asc" ? "↑" : "↓";
+    const active = sortField === field;
+    if (!active) {
+      return (
+        <svg
+          className="w-3 h-3 inline-block ml-1 opacity-45 flex-shrink-0"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2}
+          aria-hidden="true"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+        </svg>
+      );
+    }
+    return (
+      <svg
+        className="w-3 h-3 inline-block ml-1 flex-shrink-0"
+        style={{ color: "var(--ds-text-brand)" }}
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth={2.5}
+        aria-hidden="true"
+      >
+        {sortDirection === "asc" ? (
+          <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
+        ) : (
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+        )}
+      </svg>
+    );
   };
 
   // Loading state - Atlassian Style
@@ -554,21 +586,31 @@ const DataTable = ({
 
   return (
     <>
-      {/* Table Container with Sticky Header - Atlassian Style */}
-      <div className="ds-card-raised h-full flex flex-col" style={{ overflow: 'hidden' }}>
-        {/* Table Header with Actions - Atlassian Style */}
-        <div 
-          className="ds-surface-raised flex-shrink-0" 
-          style={{ 
-            padding: 'var(--ds-space-200) var(--ds-space-300)', 
-            borderBottom: '1px solid var(--ds-border)' 
+      {/* Table Container with Sticky Header — Clean ADS Styling */}
+      <div
+        className={`${embedded ? "" : "ads-panel"} h-full flex flex-col`}
+        style={{ overflow: "hidden", backgroundColor: "var(--ds-surface)" }}
+      >
+        {/* Compact ADS Action Toolbar */}
+        <div
+          className="flex-shrink-0 px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap"
+          style={{
+            backgroundColor: "var(--ds-surface-sunken)",
+            borderBottom: "1px solid var(--ds-border)",
           }}
         >
-          <div className="flex justify-between items-center">
-            <h3 className="ds-heading-medium ds-text">
+          {!embedded ? (
+            <h3 className="text-sm font-semibold ads-tabular" style={{ color: "var(--ds-text)" }}>
               {title} ({data.length})
             </h3>
-            <div className="flex items-center flex-wrap" style={{ gap: 'var(--ds-space-100)' }}>
+          ) : (
+            <span className="text-xs font-medium ads-tabular" style={{ color: "var(--ds-text-subtlest)" }}>
+              {selectedItems.length > 0
+                ? `${selectedItems.length} of ${data.length} selected`
+                : `Showing ${data.length} ${data.length === 1 ? "record" : "records"}`}
+            </span>
+          )}
+          <div className="flex items-center flex-wrap gap-2">
               <ColumnVisibilityDropdown
                 columns={columns}
                 hiddenKeys={hiddenColumns}
@@ -716,24 +758,27 @@ const DataTable = ({
               {onRefresh && (
                 <button
                   onClick={onRefresh}
-                  className="ds-button ds-button-subtle"
+                  className="ads-btn ads-btn-subtle text-xs"
+                  data-tooltip="Reload records from database"
                 >
                   Refresh
                 </button>
               )}
-            </div>
           </div>
         </div>
 
-        {/* Table with Sticky Header - Atlassian Style */}
-        <div className="flex-1 overflow-auto ds-surface">
-          <table className="min-w-full">
-            <thead className="ds-surface-raised sticky top-0 z-10">
+        {/* Table with Sticky Header — Clean ADS Table */}
+        <div className="flex-1 overflow-auto" style={{ backgroundColor: "var(--ds-surface)" }}>
+          <table className="ads-table min-w-full">
+            <thead className="sticky top-0 z-10" style={{ backgroundColor: "var(--ds-surface-raised)" }}>
               <tr>
                 {enableSelection && (
-                  <th 
-                    className="text-left ds-surface-raised"
-                    style={{ padding: 'var(--ds-space-150) var(--ds-space-200)' }}
+                  <th
+                    className="w-10 text-center"
+                    style={{
+                      backgroundColor: "var(--ds-surface-raised)",
+                      borderBottom: "2px solid var(--ds-border)",
+                    }}
                   >
                     <input
                       type="checkbox"
@@ -741,45 +786,31 @@ const DataTable = ({
                         selectedItems.length === data.length && data.length > 0
                       }
                       onChange={handleSelectAll}
-                      className="ds-checkbox"
-                      style={{ borderRadius: 'var(--ds-border-radius-050)' }}
+                      aria-label="Select all rows"
                     />
                   </th>
                 )}
                 {visibleColumns.map((column) => (
                   <th
                     key={column.key}
-                    className={`text-left ds-surface-raised ${
-                      column.sortable !== false
-                        ? "cursor-pointer"
-                        : ""
-                    }`}
+                    className={`whitespace-nowrap ${
+                      column.type === "currency" || column.type === "number"
+                        ? "text-right"
+                        : "text-left"
+                    } ${column.sortable !== false ? "cursor-pointer select-none" : ""}`}
                     style={{
-                      padding: 'var(--ds-space-150) var(--ds-space-200)',
-                      fontSize: 'var(--ds-font-size-075)',
-                      fontWeight: 'var(--ds-font-weight-semibold)',
-                      color: 'var(--ds-text-subtle)',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.5px',
-                      borderBottom: '2px solid var(--ds-border)',
-                      width: column.width
-                    }}
-                    onMouseEnter={(e) => {
-                      if (column.sortable !== false) {
-                        e.currentTarget.style.backgroundColor = 'var(--ds-background-neutral-subtle-hovered)';
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      if (column.sortable !== false) {
-                        e.currentTarget.style.backgroundColor = 'var(--ds-surface-raised)';
-                      }
+                      backgroundColor: "var(--ds-surface-raised)",
+                      borderBottom: "2px solid var(--ds-border)",
+                      width: column.width,
                     }}
                     onClick={() =>
                       column.sortable !== false && handleSort(column.key)
                     }
                   >
-                    {column.title}{" "}
-                    {column.sortable !== false && getSortIcon(column.key)}
+                    <span className="inline-flex items-center">
+                      {column.title}
+                      {column.sortable !== false && getSortIcon(column.key)}
+                    </span>
                   </th>
                 ))}
                 {showActions && (onEdit || onDelete || onCancel) && (
@@ -806,6 +837,9 @@ const DataTable = ({
                 const rowId = getRowId(item, index);
 
                 const isSelected = selectedSet.has(rowId);
+                const customRowStyle =
+                  typeof getRowStyle === "function" ? getRowStyle(item) || {} : {};
+                const baseBg = customRowStyle.backgroundColor || "transparent";
 
                 return (
                   <tr
@@ -813,19 +847,21 @@ const DataTable = ({
                     data-row-index={index}
                     className="transition-colors"
                     style={{
-                      borderBottom: '1px solid var(--ds-border)',
+                      borderBottom: "1px solid var(--ds-border)",
+                      ...customRowStyle,
                       backgroundColor: isSelected
-                        ? 'var(--ds-background-selected)' 
-                        : 'transparent'
+                        ? "var(--ds-background-selected)"
+                        : baseBg,
                     }}
                     onMouseEnter={(e) => {
                       if (!isSelected) {
-                        e.currentTarget.style.backgroundColor = 'var(--ds-background-neutral-subtle-hovered)';
+                        e.currentTarget.style.backgroundColor =
+                          "var(--ds-background-neutral-subtle-hovered)";
                       }
                     }}
                     onMouseLeave={(e) => {
                       if (!isSelected) {
-                        e.currentTarget.style.backgroundColor = 'transparent';
+                        e.currentTarget.style.backgroundColor = baseBg;
                       }
                     }}
                   >
@@ -939,50 +975,64 @@ const DataTable = ({
         />
       )}
 
-      {/* Cancel Bill Dialog */}
+      {/* Cancel Bill Dialog (ADS Modal) */}
       {cancellingItem && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Cancel Bill
-            </h3>
-            <p className="text-gray-600 mb-4">
-              Are you sure you want to cancel this bill? This action will mark the bill as cancelled and reverse its financial impact on the subscriber's balance.
-            </p>
-            
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Reason for cancellation (optional)
-              </label>
-              <textarea
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="Enter reason for cancelling this bill..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                rows={3}
-              />
+        <div className="ads-modal-blanket">
+          <div className="ads-modal" style={{ maxWidth: "460px" }}>
+            <div className="ads-modal-header">
+              <h3 className="text-base font-semibold">Cancel Bill</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setCancellingItem(null);
+                  setCancelReason("");
+                }}
+                className="ads-btn ads-btn-subtle px-2 py-0.5 text-lg leading-none"
+              >
+                ×
+              </button>
             </div>
-            
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setCancellingItem(null);
-                  setCancelReason("");
-                }}
-                className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors"
-              >
-                Keep Bill
-              </button>
-              <button
-                onClick={() => {
-                  onCancel(cancellingItem, cancelReason);
-                  setCancellingItem(null);
-                  setCancelReason("");
-                }}
-                className="px-4 py-2 bg-orange-600 text-white hover:bg-orange-700 rounded-md transition-colors"
-              >
-                Cancel Bill
-              </button>
+            <div className="ads-modal-body space-y-4">
+              <p className="text-sm" style={{ color: "var(--ds-text-subtle)" }}>
+                Are you sure you want to cancel this bill? This will mark the bill as cancelled and reverse its financial impact on the subscriber&apos;s balance.
+              </p>
+
+              <div>
+                <label className="ads-label">
+                  Reason for cancellation (optional)
+                </label>
+                <textarea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="Enter reason for cancelling this bill..."
+                  className="ads-input"
+                  rows={3}
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancellingItem(null);
+                    setCancelReason("");
+                  }}
+                  className="ads-btn ads-btn-default"
+                >
+                  Keep Bill
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCancel(cancellingItem, cancelReason);
+                    setCancellingItem(null);
+                    setCancelReason("");
+                  }}
+                  className="ads-btn ads-btn-danger"
+                >
+                  Cancel Bill
+                </button>
+              </div>
             </div>
           </div>
         </div>

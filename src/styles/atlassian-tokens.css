@@ -132,6 +132,7 @@
    Dark Mode Tokens — Official Atlassian Dark Palette
    ========================================================================== */
 .dark {
+  color-scheme: dark;
   --ds-background-brand-bold: #579DFF;
   --ds-background-brand-bold-hovered: #85B8FF;
   --ds-background-brand-bold-pressed: #CCE0FF;

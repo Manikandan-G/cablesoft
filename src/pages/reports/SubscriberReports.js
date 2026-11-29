@@ -155,60 +155,33 @@ const SubscriberReports = ({ filters, loading, data, formatDate }) => {
   };
 
   return (
-    <div className="h-full flex flex-col space-y-6">
+    <div className="h-full flex flex-col space-y-5">
       {/* Header */}
-      <div className="bg-white rounded-lg shadow p-6 flex-shrink-0">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold">Subscriber Timeline Report</h3>
-          <div className="text-sm text-gray-500">
+      <div className="ads-panel p-5 flex-shrink-0">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h3 className="text-base font-bold" style={{ color: "var(--ds-text)" }}>
+            Subscriber Timeline Report
+          </h3>
+          <div className="text-xs" style={{ color: "var(--ds-text-subtlest)" }}>
             {filters.code ? (
-              <span className="text-blue-600 font-medium">
-                Showing timeline for: {filters.code}
+              <span className="ads-lozenge ads-lozenge-info ads-tabular">
+                Timeline: {filters.code}
               </span>
             ) : (
-              "Enter subscriber code in filter to view complete history"
+              "Enter a subscriber code above to view complete history"
             )}
           </div>
         </div>
 
         {/* Instructions */}
         {!filters.code && (
-          <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <div className="flex items-start">
-              <div className="flex-shrink-0">
-                <svg
-                  className="w-5 h-5 text-blue-400 mt-0.5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <div className="ml-3">
-                <h4 className="text-sm font-medium text-blue-800">
-                  How to use Subscriber Timeline
-                </h4>
-                <div className="mt-2 text-sm text-blue-700">
-                  <p>
-                    1. Use the <strong>"Subscriber Code"</strong> filter above
-                    to enter a subscriber code (e.g., 1-123)
-                  </p>
-                  <p>
-                    2. The complete chronological timeline will appear showing
-                    all activities from account creation to present
-                  </p>
-                  <p>
-                    3. Timeline includes: Account creation, Bills generated,
-                    Payments received, Connection changes
-                  </p>
-                </div>
-              </div>
+          <div className="mt-4 ads-section-message ads-section-message-info flex-col gap-1.5">
+            <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--ds-text-accent-blue)" }}>
+              How to use Subscriber Timeline
+            </h4>
+            <div className="text-xs space-y-1" style={{ color: "var(--ds-text-subtle)" }}>
+              <p>1. Enter a <strong>Subscriber Code</strong> in the filter bar above (e.g., <code>1-7</code>).</p>
+              <p>2. View the complete chronological history: Account creation, Bills generated, Payments received, and Connection changes.</p>
             </div>
           </div>
         )}
@@ -216,52 +189,55 @@ const SubscriberReports = ({ filters, loading, data, formatDate }) => {
 
       {/* Loading State */}
       {timelineLoading && (
-        <div className="bg-white rounded-lg shadow p-8">
-          <div className="animate-pulse flex space-x-4">
-            <div className="rounded-full bg-gray-200 h-10 w-10"></div>
-            <div className="flex-1 space-y-2 py-1">
-              <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-              <div className="space-y-2">
-                <div className="h-4 bg-gray-200 rounded"></div>
-                <div className="h-4 bg-gray-200 rounded w-5/6"></div>
-              </div>
-            </div>
+        <div className="ads-panel p-6">
+          <div className="animate-pulse space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-8 rounded" style={{ backgroundColor: "var(--ds-background-neutral)" }} />
+            ))}
           </div>
         </div>
       )}
 
       {/* Timeline Content */}
       {timelineData && !timelineLoading && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Subscriber Info Header */}
           {timelineData.subscriber && (
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex items-center justify-between">
+            <div className="ads-panel p-5">
+              <div className="flex items-center justify-between flex-wrap gap-4">
                 <div>
                   <h2
                     className="text-xl font-bold subscriber-name"
+                    style={{ color: "var(--ds-text)" }}
                   >
                     {timelineData.subscriber.subscriber_name}
                   </h2>
-                  <p className="text-gray-600">
-                    {timelineData.subscriber.area} -{" "}
-                    {timelineData.subscriber.street}
+                  <p className="text-sm mt-0.5" style={{ color: "var(--ds-text-subtle)" }}>
+                    {timelineData.subscriber.area} · {timelineData.subscriber.street}
                   </p>
-                  <p className="text-sm text-gray-500">
-                    Account created:{" "}
-                    {formatDate(timelineData.subscriber.created_on)}
+                  <p className="text-xs mt-0.5" style={{ color: "var(--ds-text-subtlest)" }}>
+                    Account created: {formatDate(timelineData.subscriber.created_on)}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-2xl font-bold text-blue-600 font-mono">
+                  <p className="text-xl font-bold ads-tabular" style={{ color: "var(--ds-text-brand)" }}>
                     {timelineData.subscriber.subscriber_code}
                   </p>
-                  <div className="flex items-center space-x-2 mt-2">
+                  <div className="flex items-center justify-end gap-2 mt-2 flex-wrap">
                     <span
-                      className={`px-3 py-1 rounded-full text-sm ${
+                      className={`ads-lozenge ${
+                        timelineData.subscriber.billing_type === "prepaid"
+                          ? "ads-lozenge-purple"
+                          : "ads-lozenge-info"
+                      }`}
+                    >
+                      {timelineData.subscriber.billing_type === "prepaid" ? "Prepaid" : "Postpaid"}
+                    </span>
+                    <span
+                      className={`ads-lozenge ${
                         timelineData.subscriber.account_state === 1
-                          ? "bg-green-100 text-green-800"
-                          : "bg-gray-100 text-gray-800"
+                          ? "ads-lozenge-success"
+                          : "ads-lozenge-neutral"
                       }`}
                     >
                       {timelineData.subscriber.account_state === 1
@@ -269,10 +245,10 @@ const SubscriberReports = ({ filters, loading, data, formatDate }) => {
                         : "Inactive Account"}
                     </span>
                     <span
-                      className={`px-3 py-1 rounded-full text-sm ${
+                      className={`ads-lozenge ${
                         timelineData.subscriber.connection_state === 1
-                          ? "bg-green-100 text-green-800"
-                          : "bg-red-100 text-red-800"
+                          ? "ads-lozenge-success"
+                          : "ads-lozenge-danger"
                       }`}
                     >
                       {timelineData.subscriber.connection_state === 1
@@ -287,177 +263,49 @@ const SubscriberReports = ({ filters, loading, data, formatDate }) => {
 
           {/* Summary Statistics */}
           {timelineData.summary && (
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-              <div className="bg-white rounded-lg shadow p-6">
-                <div className="flex items-center">
-                  <div className="flex-shrink-0">
-                    <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                      <svg
-                        className="w-5 h-5 text-blue-600"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-                        />
-                      </svg>
-                    </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
+              {[
+                { label: "Total Events", value: timelineData.summary.total_events, dot: "var(--ads-blue)", color: "var(--ds-text)" },
+                { label: "Bills Generated", value: timelineData.summary.total_bills, dot: "var(--ads-amber)", color: "var(--ds-text)" },
+                { label: "Payments Made", value: timelineData.summary.total_payments, dot: "var(--ads-lime)", color: "var(--ds-text)" },
+                { label: "Total Paid", value: formatCurrency(timelineData.summary.total_paid), dot: "var(--ads-teal)", color: "var(--ds-text-accent-green)" },
+                {
+                  label: "Current Balance",
+                  value: formatCurrency(timelineData.summary.current_balance),
+                  dot: timelineData.summary.current_balance > 0 ? "var(--ads-coral)" : "var(--ads-lime)",
+                  color: timelineData.summary.current_balance > 0 ? "var(--ds-text-accent-red)" : "var(--ds-text-accent-green)",
+                },
+              ].map((kpi) => (
+                <div
+                  key={kpi.label}
+                  className="p-4 rounded-xl"
+                  style={{
+                    backgroundColor: "var(--ds-surface-raised)",
+                    border: "1px solid var(--ds-border)",
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: kpi.dot }} />
+                    <span className="text-xs font-semibold" style={{ color: "var(--ds-text-subtle)" }}>
+                      {kpi.label}
+                    </span>
                   </div>
-                  <div className="ml-4">
-                    <p className="text-sm font-medium text-gray-500">
-                      Total Events
-                    </p>
-                    <p className="text-2xl font-semibold text-gray-900">
-                      {timelineData.summary.total_events}
-                    </p>
-                  </div>
+                  <p className="text-xl font-bold ads-tabular mt-2" style={{ color: kpi.color }}>
+                    {kpi.value}
+                  </p>
                 </div>
-              </div>
-
-              <div className="bg-white rounded-lg shadow p-6">
-                <div className="flex items-center">
-                  <div className="flex-shrink-0">
-                    <div className="w-8 h-8 bg-yellow-100 rounded-full flex items-center justify-center">
-                      <svg
-                        className="w-5 h-5 text-yellow-600"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                        />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="ml-4">
-                    <p className="text-sm font-medium text-gray-500">
-                      Bills Generated
-                    </p>
-                    <p className="text-2xl font-semibold text-gray-900">
-                      {timelineData.summary.total_bills}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-lg shadow p-6">
-                <div className="flex items-center">
-                  <div className="flex-shrink-0">
-                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                      <svg
-                        className="w-5 h-5 text-green-600"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
-                        />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="ml-4">
-                    <p className="text-sm font-medium text-gray-500">
-                      Payments Made
-                    </p>
-                    <p className="text-2xl font-semibold text-gray-900">
-                      {timelineData.summary.total_payments}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-lg shadow p-6">
-                <div className="flex items-center">
-                  <div className="flex-shrink-0">
-                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                      <svg
-                        className="w-5 h-5 text-green-600"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"
-                        />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="ml-4">
-                    <p className="text-sm font-medium text-gray-500">
-                      Total Paid
-                    </p>
-                    <p className="text-2xl font-semibold text-gray-900">
-                      {formatCurrency(timelineData.summary.total_paid)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-lg shadow p-6">
-                <div className="flex items-center">
-                  <div className="flex-shrink-0">
-                    <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
-                      <svg
-                        className="w-5 h-5 text-indigo-600"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M13 10V3L4 14h7v7l9-11h-7z"
-                        />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="ml-4">
-                    <p className="text-sm font-medium text-gray-500">
-                      Current Balance
-                    </p>
-                    <p
-                      className={`text-2xl font-semibold ${
-                        timelineData.summary.current_balance > 0
-                          ? "text-red-600"
-                          : "text-green-600"
-                      }`}
-                    >
-                      {formatCurrency(timelineData.summary.current_balance)}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              ))}
             </div>
           )}
 
           {/* Timeline */}
           {timelineData.timeline && timelineData.timeline.length > 0 ? (
-            <div className="bg-white rounded-lg shadow flex flex-col flex-1 min-h-0">
-              <div className="px-6 py-4 border-b border-gray-200 flex-shrink-0">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">
-                    Chronological Timeline
-                  </h3>
-                  <div className="text-sm text-gray-500">
-                    {timelineData.timeline.length} events total
-                  </div>
-                </div>
+            <div className="ads-panel flex flex-col flex-1 min-h-0">
+              <div className="ads-panel-header flex-shrink-0">
+                <h3 className="ads-panel-title">Chronological Timeline</h3>
+                <span className="ads-lozenge ads-lozenge-neutral ads-tabular">
+                  {timelineData.timeline.length} events
+                </span>
               </div>
 
               <div className="p-6 flex-1 overflow-y-auto">
@@ -492,14 +340,14 @@ const SubscriberReports = ({ filters, loading, data, formatDate }) => {
                                 <div className="flex-1 min-w-0 pt-1.5">
                                   <div className="flex items-start justify-between">
                                     <div className="flex-1 min-w-0">
-                                      <p className="text-sm font-medium text-gray-900 truncate">
+                                      <p className="text-sm font-semibold truncate" style={{ color: "var(--ds-text)" }}>
                                         {event.title}
                                       </p>
-                                      <p className="text-sm text-gray-600 mt-1">
+                                      <p className="text-sm mt-1" style={{ color: "var(--ds-text-subtle)" }}>
                                         {event.description}
                                       </p>
                                     </div>
-                                    <div className="flex-shrink-0 text-right ml-4 text-sm text-gray-500">
+                                    <div className="flex-shrink-0 text-right ml-4 text-sm ads-tabular" style={{ color: "var(--ds-text-subtlest)" }}>
                                       <time
                                         dateTime={event.date}
                                         className="whitespace-nowrap"
@@ -522,7 +370,14 @@ const SubscriberReports = ({ filters, loading, data, formatDate }) => {
 
                                   {/* Event Details */}
                                   {event.details && (
-                                    <div className="mt-3 bg-gray-50 rounded-lg p-3">
+                                    <div
+                                      className="mt-3 rounded-lg p-3"
+                                      style={{
+                                        backgroundColor: "var(--ds-surface-sunken)",
+                                        border: "1px solid var(--ds-border)",
+                                        color: "var(--ds-text)",
+                                      }}
+                                    >
                                       {event.type === "account_created" && (
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                                           <div>

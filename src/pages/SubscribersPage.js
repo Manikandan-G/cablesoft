@@ -116,6 +116,7 @@ const SubscribersPage = ({
   const [scrollToItem, setScrollToItem] = useState(null);
   const [billStatuses, setBillStatuses] = useState(new Map());
   const [billingTypeFilter, setBillingTypeFilter] = useState("all"); // all | postpaid | prepaid
+  const [connectionFilter, setConnectionFilter] = useState("all"); // all | active | inactive
 
   // Clear scroll item when submenu changes
   useEffect(() => {
@@ -162,15 +163,22 @@ const SubscribersPage = ({
       if (item.account_state === 1) {
         if (item.connection_state === 1) active++;
         else if (item.connection_state === 0) inactive++;
-        if (currentSubmenu !== "deactivated") filtered.push(item);
+
+        if (currentSubmenu !== "deactivated") {
+          if (connectionFilter === "active" && item.connection_state !== 1) continue;
+          if (connectionFilter === "inactive" && item.connection_state !== 0) continue;
+          filtered.push(item);
+        }
       } else if (item.account_state === 0 && currentSubmenu === "deactivated") {
+        if (connectionFilter === "active" && item.connection_state !== 1) continue;
+        if (connectionFilter === "inactive" && item.connection_state !== 0) continue;
         filtered.push(item);
       } else if (currentSubmenu !== "add" && currentSubmenu !== "edit" && currentSubmenu !== "deactivated") {
         filtered.push(item);
       }
     }
     return { filteredData: filtered, activeConnections: active, inactiveConnections: inactive };
-  }, [data, currentSubmenu, billingTypeFilter]);
+  }, [data, currentSubmenu, billingTypeFilter, connectionFilter]);
 
   // Get page title and description based on submenu
   const getPageInfo = () => {
@@ -296,30 +304,89 @@ const SubscribersPage = ({
             })}
           </div>
 
-          <div
-            data-tooltip="Subscribers with active cable signal"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular"
-            style={{ backgroundColor: "var(--ds-surface)", border: "1px solid var(--ds-border)" }}
+          <button
+            type="button"
+            onClick={() =>
+              setConnectionFilter((prev) => (prev === "active" ? "all" : "active"))
+            }
+            data-tooltip={
+              connectionFilter === "active"
+                ? "Showing Active connections only — click to show all"
+                : "Click to filter Active connections only"
+            }
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular transition-all cursor-pointer"
+            style={{
+              backgroundColor:
+                connectionFilter === "active"
+                  ? "var(--ds-background-accent-green-subtler)"
+                  : "var(--ds-surface)",
+              color:
+                connectionFilter === "active"
+                  ? "var(--ds-text-accent-green)"
+                  : "var(--ds-text)",
+              border:
+                connectionFilter === "active"
+                  ? "1.5px solid var(--ds-border-accent-green)"
+                  : "1px solid var(--ds-border)",
+            }}
           >
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--ads-lime)" }} />
             <span>{activeConnections} Active</span>
-          </div>
-          <div
-            data-tooltip="Active accounts whose cable connection is currently disconnected"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular"
-            style={{ backgroundColor: "var(--ds-surface)", border: "1px solid var(--ds-border)" }}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setConnectionFilter((prev) => (prev === "inactive" ? "all" : "inactive"))
+            }
+            data-tooltip={
+              connectionFilter === "inactive"
+                ? "Showing Inactive connections only — click to show all"
+                : "Click to filter Inactive (disconnected) connections only"
+            }
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular transition-all cursor-pointer"
+            style={{
+              backgroundColor:
+                connectionFilter === "inactive"
+                  ? "var(--ds-background-accent-orange-subtler)"
+                  : "var(--ds-surface)",
+              color:
+                connectionFilter === "inactive"
+                  ? "var(--ds-text-accent-orange)"
+                  : "var(--ds-text)",
+              border:
+                connectionFilter === "inactive"
+                  ? "1.5px solid var(--ds-border-accent-orange)"
+                  : "1px solid var(--ds-border)",
+            }}
           >
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--ads-amber)" }} />
             <span>{inactiveConnections} Inactive</span>
-          </div>
-          <div
-            data-tooltip="Total subscribers matching your current view and filters"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular"
-            style={{ backgroundColor: "var(--ds-surface)", border: "1px solid var(--ds-border)" }}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setConnectionFilter("all")}
+            data-tooltip="Click to show all connections (clears Active/Inactive filter)"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular transition-all cursor-pointer"
+            style={{
+              backgroundColor:
+                connectionFilter === "all"
+                  ? "var(--ds-background-selected)"
+                  : "var(--ds-surface)",
+              color:
+                connectionFilter === "all"
+                  ? "var(--ds-text-selected)"
+                  : "var(--ds-text)",
+              border:
+                connectionFilter === "all"
+                  ? "1.5px solid var(--ds-border-accent-blue)"
+                  : "1px solid var(--ds-border)",
+            }}
           >
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--ads-blue)" }} />
             <span>{filteredData?.length || 0} Shown</span>
-          </div>
+          </button>
         </div>
       </header>
 
@@ -408,6 +475,8 @@ const SubscribersPage = ({
                 <DataTable
                   data={filteredData}
                   columns={subscriberColumns}
+                  title="Subscribers"
+                  embedded
                   onEdit={currentSubmenu === "edit" ? onEdit : null}
                   onDelete={currentSubmenu === "edit" ? onDelete : null}
                   onRefresh={onRefresh}
@@ -418,6 +487,15 @@ const SubscribersPage = ({
                   scrollToItem={scrollToItem}
                   showActions={currentSubmenu !== "add"}
                   customData={billStatuses}
+                  getRowStyle={(item) =>
+                    item.connection_state === 0
+                      ? {
+                          backgroundColor:
+                            "var(--ds-background-accent-orange-subtler)",
+                          boxShadow: "inset 3px 0 0 var(--ads-amber)",
+                        }
+                      : null
+                  }
                 />
               </div>
             </div>

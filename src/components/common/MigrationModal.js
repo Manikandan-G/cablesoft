@@ -113,9 +113,6 @@ const MigrationModal = ({ isOpen, onClose, onMigrationComplete }) => {
             <div>
               <strong>Duplicate-safe:</strong> Exact duplicate records are skipped on re-runs, while deactivated and re-assigned accounts sharing the same code are all preserved.
             </div>
-            <div>
-              <strong>Zero dependencies:</strong> Runs natively inside CableSoft — no Python installation required.
-            </div>
           </div>
 
           {error && (

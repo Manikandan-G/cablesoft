@@ -399,12 +399,15 @@ const DashboardPage = ({ onNavigate }) => {
               </div>
               <div
                 className="w-full h-2.5 rounded-full overflow-hidden"
-                style={{ backgroundColor: "rgba(9, 30, 66, 0.12)" }}
+                style={{
+                  backgroundColor: "var(--ds-background-neutral-hovered)",
+                  border: "1px solid var(--ds-border)",
+                }}
               >
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
-                    width: `${collectionRate}%`,
+                    width: `${Math.min(100, Math.max(0, collectionRate))}%`,
                     background: "linear-gradient(90deg, var(--ads-blue), var(--ads-purple))",
                   }}
                 />
