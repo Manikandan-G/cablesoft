@@ -7,6 +7,7 @@ const TOP_TABS = [
   { id: "billing", label: "Billing", tooltip: "Generate single or bulk monthly invoices and view bill history" },
   { id: "payments", label: "Payments", tooltip: "Record subscriber payments and review receipt history" },
   { id: "reports", label: "Reports", defaultSubmenu: "billing", tooltip: "View and export billing, payment, connection, and timeline reports" },
+  { id: "help", label: "Help", tooltip: "Open built-in user guide and post-migration checklist" },
 ];
 
 const TopNav = ({
@@ -16,6 +17,7 @@ const TopNav = ({
   sidebarCollapsed,
   appVersion,
   isElectron,
+  onOpenMigrate,
 }) => {
   const [showCreateMenu, setShowCreateMenu] = useState(false);
   const createMenuRef = useRef(null);
@@ -150,6 +152,22 @@ const TopNav = ({
               </div>
             )}
           </div>
+
+          {/* Built-in MongoDB -> SQLite Migration button */}
+          {isElectron && onOpenMigrate && (
+            <button
+              type="button"
+              onClick={onOpenMigrate}
+              data-tooltip="Migrate legacy subscribers from MongoDB into your local SQLite database"
+              className="ads-btn ads-btn-default text-xs flex items-center gap-1.5"
+              style={{ borderRadius: "8px", padding: "5px 10px" }}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+              </svg>
+              <span className="hidden lg:inline">Migrate DB</span>
+            </button>
+          )}
 
           {/* Atlassian-style "◐ Theme" pill button */}
           <ThemeToggle />

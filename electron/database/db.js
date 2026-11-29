@@ -48,6 +48,7 @@ class DatabaseManager {
         }
 
         const dbPath = path.join(dbDir, "masterdb.db");
+        this.dbPath = dbPath;
 
         this.db = new sqlite3.Database(dbPath, (err) => {
           if (err) {
@@ -2827,6 +2828,219 @@ class DatabaseManager {
         }
       });
     });
+  }
+
+  // Built-in MongoDB -> SQLite migrator (zero Python needed, atomic & duplicate-safe)
+  async migrateFromMongo(options = {}) {
+    const {
+      mongoUri = "mongodb://localhost:27017/",
+      mongoDb = "MasterDB",
+      collectionName = "SubscriberTable",
+      dryRun = false,
+    } = options;
+
+    const { MongoClient } = require("mongodb");
+    const client = new MongoClient(mongoUri, {
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
+    });
+
+    const toFloat = (val, fallback = 0) => {
+      if (val === null || val === undefined || val === "") return fallback;
+      const n = Number(val);
+      return Number.isFinite(n) ? roundCurrency(n) : fallback;
+    };
+
+    const toInt = (val) => {
+      if (val === null || val === undefined || val === "") return null;
+      const n = parseInt(val, 10);
+      return Number.isInteger(n) ? n : null;
+    };
+
+    const toBoolInt = (val, fallback = 1) => {
+      if (val === null || val === undefined || val === "") return fallback;
+      if (typeof val === "boolean") return val ? 1 : 0;
+      if (typeof val === "number") return val !== 0 ? 1 : 0;
+      const s = String(val).trim().toLowerCase();
+      if (["1", "true", "yes", "active", "connected"].includes(s)) return 1;
+      if (["0", "false", "no", "inactive", "disconnected"].includes(s)) return 0;
+      return fallback;
+    };
+
+    const toCleanStr = (val) =>
+      val === null || val === undefined ? "" : String(val).trim();
+
+    try {
+      await client.connect();
+      const collection = client.db(mongoDb).collection(collectionName);
+      const docs = await collection.find({}).toArray();
+
+      // Load existing subscriber signatures so deactivated & re-assigned accounts sharing
+      // the same street_id-connection_id are preserved, while re-running migration stays duplicate-safe
+      const makeRecordKey = (streetId, connectionId, name, boxNo, accountState) =>
+        `${streetId}-${connectionId}|${String(name || "").trim().toLowerCase()}|${String(boxNo || "").trim().toLowerCase()}|${accountState}`;
+
+      const existingRows = await new Promise((resolve, reject) => {
+        this.db.all(
+          `SELECT street_id, connection_id, subscriber_name, box_no, account_state
+           FROM subscribers
+           WHERE street_id IS NOT NULL AND connection_id IS NOT NULL`,
+          [],
+          (err, rows) => (err ? reject(err) : resolve(rows || []))
+        );
+      });
+      const existingKeys = new Set(
+        existingRows.map((r) =>
+          makeRecordKey(
+            r.street_id,
+            r.connection_id,
+            r.subscriber_name,
+            r.box_no,
+            r.account_state ?? 1
+          )
+        )
+      );
+
+      const toInsert = [];
+      let skippedDuplicates = 0;
+      let skippedInvalid = 0;
+
+      for (const doc of docs) {
+        const subscriberName = toCleanStr(doc.Subscribername);
+        const streetId = toInt(doc.CB);
+        const connectionId = toInt(doc.CA);
+
+        if (!subscriberName || streetId === null || connectionId === null) {
+          skippedInvalid++;
+          continue;
+        }
+
+        const boxNo = toCleanStr(doc.BoxNO);
+        const accountState = toBoolInt(doc.AC, 1);
+        const recordKey = makeRecordKey(
+          streetId,
+          connectionId,
+          subscriberName,
+          boxNo,
+          accountState
+        );
+        if (existingKeys.has(recordKey)) {
+          skippedDuplicates++;
+          continue;
+        }
+
+        const advanceRaw =
+          doc.Advance !== undefined && doc.Advance !== null
+            ? doc.Advance
+            : doc.AdvanceAmt;
+        const billingTypeRaw = doc.BillingType || doc.billing_type;
+        const billingType =
+          billingTypeRaw && String(billingTypeRaw).trim().toLowerCase() === "prepaid"
+            ? "prepaid"
+            : "postpaid";
+
+        existingKeys.add(recordKey);
+        toInsert.push({
+          subscriber_name: subscriberName,
+          street_id: streetId,
+          connection_id: connectionId,
+          box_no: boxNo,
+          area: toCleanStr(doc.Area),
+          street: toCleanStr(doc.Street),
+          advance_amount: toFloat(advanceRaw, 0),
+          subscription_amount: toFloat(doc.SubAmt, 0),
+          opening_balance: toFloat(doc.OPbalance, 0),
+          account_state: accountState,
+          connection_state: toBoolInt(doc.Connection, 1),
+          billing_type: billingType,
+        });
+      }
+
+      if (dryRun || toInsert.length === 0) {
+        return {
+          success: true,
+          data: {
+            dryRun: Boolean(dryRun),
+            totalFound: docs.length,
+            migrated: dryRun ? 0 : toInsert.length,
+            readyToMigrate: toInsert.length,
+            skippedDuplicates,
+            skippedInvalid,
+            dbPath: this.dbPath || "",
+          },
+        };
+      }
+
+      // Insert all new subscribers atomically inside one transaction
+      const db = this.db;
+      await new Promise((resolve, reject) => {
+        db.serialize(() => {
+          db.run("BEGIN TRANSACTION");
+          const stmt = db.prepare(
+            `INSERT INTO subscribers (
+              subscriber_name, street_id, connection_id, box_no, area, street,
+              advance_amount, subscription_amount, opening_balance,
+              account_state, connection_state, billing_type
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          );
+
+          try {
+            for (const row of toInsert) {
+              stmt.run([
+                row.subscriber_name,
+                row.street_id,
+                row.connection_id,
+                row.box_no,
+                row.area,
+                row.street,
+                row.advance_amount,
+                row.subscription_amount,
+                row.opening_balance,
+                row.account_state,
+                row.connection_state,
+                row.billing_type,
+              ]);
+            }
+          } catch (loopErr) {
+            stmt.finalize();
+            db.run("ROLLBACK");
+            reject(loopErr);
+            return;
+          }
+
+          stmt.finalize((finErr) => {
+            if (finErr) {
+              db.run("ROLLBACK");
+              reject(finErr);
+              return;
+            }
+            db.run("COMMIT", (commitErr) => {
+              if (commitErr) {
+                db.run("ROLLBACK");
+                reject(commitErr);
+              } else {
+                resolve();
+              }
+            });
+          });
+        });
+      });
+
+      return {
+        success: true,
+        data: {
+          dryRun: false,
+          totalFound: docs.length,
+          migrated: toInsert.length,
+          readyToMigrate: toInsert.length,
+          skippedDuplicates,
+          skippedInvalid,
+          dbPath: this.dbPath || "",
+        },
+      };
+    } finally {
+      await client.close().catch(() => {});
+    }
   }
 
   // Close database connection

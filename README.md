@@ -54,8 +54,7 @@ cablesoftv3/
 │   ├── components/               # Forms, Tables, Navigation, PrintPreview, Tooltips
 │   ├── services/databaseService.js
 │   └── utils/                    # dateUtils, billStatusUtils, wordExport
-├── scripts/migrate.py            # Legacy data migration script
-├── .github/workflows/release.yml # CI/CD Windows & Linux release workflow
+├── .github/workflows/            # CI/CD Windows & Linux release workflows
 └── docs/                         # Detailed documentation
 ```
 
@@ -65,4 +64,4 @@ cablesoftv3/
 - [Reports, Print & Exports Guide](docs/reports-and-exports.md) — Report views, column visibility, native `.docx` export, collection receipts, and Chrome-style Print Preview.
 - [Connection Activity Guide](docs/connection-activity.md) — Activation/deactivation logging and audit queries.
 - [Build & Release Guide](docs/build-and-release.md) — Local builds, GitHub Actions CI/CD, and in-app auto-updates.
-- [Data Migration Guide](docs/data-migration.md) — Legacy import with `scripts/migrate.py`, validation SQL, and automatic schema migrations.
+- [Data Migration Guide](docs/data-migration.md) — Built-in MongoDB → SQLite migrator (`Migrate DB`), validation SQL, and automatic schema migrations.

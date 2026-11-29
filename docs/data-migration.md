@@ -4,9 +4,14 @@
 
 On every startup, `electron/database/db.js` runs `ensureSchemaMigrations()`, which safely inspects existing SQLite tables and adds new columns without data loss (for example, adding `billing_type TEXT DEFAULT 'postpaid'` to `subscribers` for existing databases).
 
-## Legacy Data Import (`scripts/migrate.py`)
+## Built-In MongoDB → SQLite Migration (`Migrate DB`)
 
-Use `scripts/migrate.py` to import subscriber records from legacy spreadsheets/databases into SQLite.
+CableSoft v3 includes a native Node.js MongoDB migrator directly inside the desktop app (no external scripts or Python required):
+
+1. Click **Migrate DB** in the top navigation bar.
+2. Confirm your **MongoDB Connection URI** (`mongodb://localhost:27017/`), **Database Name** (`MasterDB`), and **Collection Name** (`SubscriberTable`).
+3. Click **Test & Preview** to verify the connection and inspect record counts without modifying SQLite.
+4. Click **Migrate Now** to import all subscribers atomically into `<Documents>\CableSoftDB\masterdb.db` (created automatically if missing). Exact duplicate records are skipped on re-runs, while deactivated and re-assigned accounts sharing the same code are all preserved.
 
 ### Post-Migration Validation Queries
 

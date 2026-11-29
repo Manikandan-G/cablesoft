@@ -618,6 +618,19 @@ async function registerDatabaseHandlers() {
     }
   });
 
+  // Migrate subscribers from MongoDB into local SQLite database
+  ipcMain.handle("db-migrate-from-mongo", async (event, options = {}) => {
+    try {
+      return await dbManager.migrateFromMongo(options);
+    } catch (error) {
+      console.error("Error migrating from MongoDB:", error);
+      return {
+        success: false,
+        error: error?.message || "Failed to connect or migrate from MongoDB",
+      };
+    }
+  });
+
   console.log("Database handlers registered successfully");
 }
 

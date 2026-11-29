@@ -1,6 +1,6 @@
 {
   "name": "cablesoftv3",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Cable TV Subscription Management System",
   "homepage": "./",
   "author": "manikandan ganesan",
@@ -10,6 +10,7 @@
     "docx": "^9.5.1",
     "electron-updater": "^6.8.11",
     "file-saver": "^2.0.5",
+    "mongodb": "^7.9.1",
     "papaparse": "^5.5.3",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

@@ -4,6 +4,7 @@ import Sidebar from "./components/navigation/Sidebar";
 import TopNav from "./components/navigation/TopNav";
 import UpdateBanner from "./components/common/UpdateBanner";
 import GlobalTooltip from "./components/common/GlobalTooltip";
+import MigrationModal from "./components/common/MigrationModal";
 import { ToastProvider } from "./components/common/Toast";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import "./styles/App.css";
@@ -14,6 +15,7 @@ const BillingPage = lazy(() => import("./pages/BillingPage"));
 const SubscriberPage = lazy(() => import("./pages/SubscribersPage"));
 const PaymentsPage = lazy(() => import("./pages/PaymentsPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
+const HelpDocsPage = lazy(() => import("./pages/HelpDocsPage"));
 
 // Static lookup tables hoisted outside render
 const MOCK_AREAS = [
@@ -75,6 +77,7 @@ function App() {
   const [currentPage, setCurrentPage] = useState("home");
   const [currentSubmenu, setCurrentSubmenu] = useState("add");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [showMigrateModal, setShowMigrateModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 
   useEffect(() => {
@@ -283,6 +286,14 @@ function App() {
           />
         );
 
+      case "help":
+        return (
+          <HelpDocsPage
+            onNavigate={handleNavigate}
+            onOpenMigrate={() => setShowMigrateModal(true)}
+          />
+        );
+
       default:
         return <DashboardPage onNavigate={handleNavigate} />;
     }
@@ -304,6 +315,15 @@ function App() {
             sidebarCollapsed={sidebarCollapsed}
             appVersion={appVersion}
             isElectron={isElectron}
+            onOpenMigrate={() => setShowMigrateModal(true)}
+          />
+
+          <MigrationModal
+            isOpen={showMigrateModal}
+            onClose={() => setShowMigrateModal(false)}
+            onMigrationComplete={() => {
+              handleRefresh();
+            }}
           />
 
           {/* Workspace Body: Collapsible Left Sidebar + Main Canvas */}

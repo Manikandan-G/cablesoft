@@ -233,6 +233,10 @@ class DatabaseService {
   static searchSubscriberCodes(searchTerm) {
     return this._invoke("searchSubscriberCodes", [searchTerm], []);
   }
+
+  static migrateFromMongo(options = {}) {
+    return this._invokeRaw("migrateFromMongo", [options]);
+  }
 }
 
 class AppService {

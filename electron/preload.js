@@ -88,6 +88,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
       ipcRenderer.invoke("db-get-subscriber-timeline", subscriberCode),
     searchSubscriberCodes: (searchTerm) => 
       ipcRenderer.invoke("db-search-subscriber-codes", searchTerm),
+
+    // Built-in MongoDB -> SQLite migration
+    migrateFromMongo: (options = {}) =>
+      ipcRenderer.invoke("db-migrate-from-mongo", options),
   },
 
   // System operations
