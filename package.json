@@ -90,6 +90,7 @@
     },
     "win": {
       "icon": "assets/icon.png",
+      "signAndEditExecutable": false,
       "target": [
         {
           "target": "nsis",
