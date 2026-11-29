@@ -1,18 +1,34 @@
 /* Custom CSS for Cable TV Manager - Atlassian Design System */
 @import './atlassian-tokens.css';
 
-/* Custom Font Loading */
+/* Custom Font Loading — OTS-repaired lowercase bamini.ttf for Android WebView & Desktop */
 @font-face {
   font-family: 'Bamini';
-  src: url('../assets/fonts/BAPC.TTF') format('truetype');
+  src: url('../assets/fonts/bamini.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
+  font-family: 'Bamini';
+  src: url('../assets/fonts/bamini.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Bamini';
+  src: url('../assets/fonts/bamini.ttf') format('truetype');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
   font-family: 'BAPC';
-  src: url('../assets/fonts/BAPC.TTF') format('truetype');
+  src: url('../assets/fonts/bamini.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;

@@ -380,7 +380,7 @@ const ReportsPage = ({
   };
 
   return (
-    <div className="ads-page p-6" style={{ backgroundColor: "var(--ds-surface)" }}>
+    <div className="ads-page p-3.5 sm:p-5 lg:p-6" style={{ backgroundColor: "var(--ds-surface)" }}>
       {currentSubmenu !== "subscriber-report" && (
         <div className="flex-shrink-0">
           <ReportsFilterHeader

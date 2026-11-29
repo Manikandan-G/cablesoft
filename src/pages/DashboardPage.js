@@ -168,7 +168,7 @@ const DashboardPage = ({ onNavigate }) => {
 
   return (
     <div className="h-full overflow-y-auto" style={{ backgroundColor: "var(--ds-surface)" }}>
-      <div className="max-w-6xl mx-auto px-6 md:px-10 py-8 space-y-10">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-10 py-5 sm:py-8 pb-10 space-y-6 sm:space-y-10">
         {/* Top Greeting & KPI Row */}
         <section className="space-y-5">
           <div className="flex flex-wrap items-end justify-between gap-4">

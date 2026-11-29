@@ -26,7 +26,7 @@ const ThemeToggle = ({ className = "", compact = false }) => {
         <circle cx="12" cy="12" r="9" />
         <path d="M12 3a9 9 0 0 1 0 18V3z" fill="currentColor" />
       </svg>
-      {!compact && <span>Theme</span>}
+      {!compact && <span className="hidden sm:inline">Theme</span>}
     </button>
   );
 };

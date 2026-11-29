@@ -1,9 +1,10 @@
 name: Build and Release Windows (.exe)
 
 on:
-  push:
-    tags:
-      - "v*"
+  # Auto-run on tag push disabled — trigger manually via Actions -> Run workflow
+  # push:
+  #   tags:
+  #     - "v*"
   workflow_dispatch:
 
 permissions:

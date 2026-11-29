@@ -302,9 +302,13 @@ export const useAppInfo = () => {
         const [version, platformInfo] = await Promise.all([
           DatabaseService.isElectron()
             ? window.electronAPI.getVersion()
+            : DatabaseService.isMobile()
+            ? Promise.resolve("3.0.5")
             : Promise.resolve("Browser Mode"),
           DatabaseService.isElectron()
             ? window.electronAPI.system.platform()
+            : DatabaseService.isMobile()
+            ? Promise.resolve("android")
             : Promise.resolve("browser"),
         ]);
 

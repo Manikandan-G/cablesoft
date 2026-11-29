@@ -250,25 +250,27 @@ const SubscribersPage = ({
     <div className="ads-page" style={{ backgroundColor: "var(--ds-surface)" }}>
       {/* Modern Colorful ADS Header */}
       <header
-        className="px-6 py-4 flex flex-wrap items-center justify-between gap-4 flex-shrink-0"
+        className="px-3.5 sm:px-6 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4 flex-shrink-0"
         style={{
           background: "var(--ads-rovo-gradient)",
           borderBottom: "1px solid var(--ds-border)",
         }}
       >
-        <div className="flex items-center gap-3.5">
-          <SubscribersEmblem size={44} />
-          <div>
-            <h1 className="text-xl font-bold tracking-tight" style={{ color: "var(--ds-text)" }}>
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex-shrink-0">
+            <SubscribersEmblem size={40} />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight truncate" style={{ color: "var(--ds-text)" }}>
               {pageInfo.title}
             </h1>
-            <p className="text-xs mt-0.5" style={{ color: "var(--ds-text-subtle)" }}>
+            <p className="text-xs mt-0.5 line-clamp-2" style={{ color: "var(--ds-text-subtle)" }}>
               {pageInfo.description}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <div
             className="inline-flex items-center p-1 rounded-full"
             style={{
@@ -410,7 +412,7 @@ const SubscribersPage = ({
       )}
 
       {/* Main Split Workspace — stacks cleanly below xl (1280px), side-by-side on wide screens */}
-      <main className="flex-1 overflow-y-auto xl:overflow-hidden p-4 sm:p-5 lg:p-6">
+      <main className="flex-1 overflow-y-auto xl:overflow-hidden p-3 sm:p-5 lg:p-6 pb-8">
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 lg:gap-5 xl:h-full">
           {/* Subscriber Form Panel */}
           <section className="ads-panel xl:col-span-5">
@@ -435,7 +437,7 @@ const SubscribersPage = ({
                 {currentSubmenu === "add" ? "Create" : currentSubmenu === "edit" ? "Edit" : "Archive"}
               </span>
             </div>
-            <div className="p-5 overflow-y-auto flex-1">
+            <div className="p-3.5 sm:p-5 overflow-y-auto flex-1">
               <SubscriberForm
                 onSubmit={handleFormSubmit}
                 editingItem={editingItem}

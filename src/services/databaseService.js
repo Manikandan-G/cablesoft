@@ -1,29 +1,60 @@
-// Service for communicating with Electron's main process via IPC
+// Service for communicating with Electron's main process via IPC (desktop)
+// or on-device SQLite via @capacitor-community/sqlite (Android / iOS).
+import { Capacitor } from "@capacitor/core";
+import mobileSqliteService from "./mobileSqliteService";
 
 class DatabaseService {
   static isElectron() {
     return typeof window !== "undefined" && Boolean(window.electronAPI?.database);
   }
 
-  // Invoke an IPC database method and unwrap `{ success, data, error }` -> `data`
-  static async _invoke(methodName, args = [], fallback = null) {
-    if (!this.isElectron()) {
-      if (fallback !== null) return fallback;
-      throw new Error("Electron API not available");
-    }
-    const result = await window.electronAPI.database[methodName](...args);
-    if (result && result.success) {
-      return result.data;
-    }
-    throw new Error(result?.error || `Database operation "${methodName}" failed`);
+  static isMobile() {
+    return Capacitor.isNativePlatform();
   }
 
-  // Invoke an IPC database method and return the raw `{ success, data, error }` wrapper
-  static async _invokeRaw(methodName, args = []) {
-    if (!this.isElectron()) {
-      throw new Error("Electron API not available");
+  static isNative() {
+    return this.isElectron() || this.isMobile();
+  }
+
+  // Invoke a database method and unwrap `{ success, data, error }` -> `data`
+  static async _invoke(methodName, args = [], fallback = null) {
+    if (this.isElectron()) {
+      const result = await window.electronAPI.database[methodName](...args);
+      if (result && result.success) {
+        return result.data;
+      }
+      throw new Error(result?.error || `Database operation "${methodName}" failed`);
     }
-    return window.electronAPI.database[methodName](...args);
+
+    if (this.isMobile()) {
+      if (typeof mobileSqliteService[methodName] !== "function") {
+        if (fallback !== null) return fallback;
+        throw new Error(`Mobile database method "${methodName}" is not supported`);
+      }
+      return mobileSqliteService[methodName](...args);
+    }
+
+    if (fallback !== null) return fallback;
+    throw new Error("Database API not available");
+  }
+
+  // Invoke a database method and return the raw `{ success, data, error }` wrapper
+  static async _invokeRaw(methodName, args = []) {
+    if (this.isElectron()) {
+      return window.electronAPI.database[methodName](...args);
+    }
+
+    if (this.isMobile()) {
+      if (typeof mobileSqliteService[methodName] !== "function") {
+        return {
+          success: false,
+          error: `Mobile database method "${methodName}" is not supported`,
+        };
+      }
+      return mobileSqliteService[methodName](...args);
+    }
+
+    throw new Error("Database API not available");
   }
 
   // --- ITEM OPERATIONS ---
@@ -237,19 +268,68 @@ class DatabaseService {
   static migrateFromMongo(options = {}) {
     return this._invokeRaw("migrateFromMongo", [options]);
   }
+
+  // --- PORTABLE BACKUP / RESTORE (PC <-> Android) ---
+
+  static async exportBackupData() {
+    if (this.isMobile()) {
+      return mobileSqliteService.exportBackupData();
+    }
+    const [activeSubs, inactiveSubs, bills, payments, activities] = await Promise.all([
+      this.getAllSubscribers(1),
+      this.getAllSubscribers(0),
+      this.getAllBills(),
+      this.getPaymentsByDateRange("1970-01-01", "2099-12-31", {}),
+      this.getConnectionActivityByDate("1970-01-01", "2099-12-31", null, 100000),
+    ]);
+    const subscribers = [...(activeSubs || []), ...(inactiveSubs || [])];
+    return {
+      format: "cablesoft-backup-v1",
+      exportedAt: new Date().toISOString(),
+      counts: {
+        subscribers: subscribers.length,
+        bills: (bills || []).length,
+        payments: (payments || []).length,
+        bill_payments: 0,
+        connection_activity: (activities || []).length,
+      },
+      tables: {
+        subscribers,
+        bills: bills || [],
+        payments: payments || [],
+        bill_payments: [],
+        connection_activity: activities || [],
+      },
+    };
+  }
+
+  static async importBackupData(backup) {
+    if (this.isMobile()) {
+      return mobileSqliteService.importBackupData(backup);
+    }
+    throw new Error("Backup restore is currently supported on the mobile app");
+  }
 }
 
 class AppService {
   static async getVersion() {
-    return DatabaseService.isElectron()
-      ? window.electronAPI.getVersion()
-      : "Browser Mode";
+    if (DatabaseService.isElectron()) {
+      return window.electronAPI.getVersion();
+    }
+    if (DatabaseService.isMobile()) {
+      return "3.0.5 (Android)";
+    }
+    return "Browser Mode";
   }
 
   static async getPlatform() {
-    return DatabaseService.isElectron()
-      ? window.electronAPI.system.platform()
-      : "browser";
+    if (DatabaseService.isElectron()) {
+      return window.electronAPI.system.platform();
+    }
+    if (DatabaseService.isMobile()) {
+      return Capacitor.getPlatform();
+    }
+    return "browser";
   }
 }
 

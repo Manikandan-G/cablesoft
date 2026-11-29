@@ -236,6 +236,11 @@ export async function exportTableToDocx({
 
   const blob = await Packer.toBlob(doc);
   const safeFile = fileName.endsWith(".docx") ? fileName : `${fileName}.docx`;
-  saveAs(blob, safeFile);
+  const { isMobileNative, saveOrShareBlob } = await import("./mobileShare");
+  if (isMobileNative()) {
+    await saveOrShareBlob(blob, safeFile, title || "CableSoft Report");
+  } else {
+    saveAs(blob, safeFile);
+  }
   return safeFile;
 }

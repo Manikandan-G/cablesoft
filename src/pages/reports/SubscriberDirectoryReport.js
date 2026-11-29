@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback } from "react";
 import ColumnVisibilityDropdown from "../../components/common/ColumnVisibilityDropdown";
 import PrintPreview from "../../components/common/PrintPreview";
 import { exportTableToDocx } from "../../utils/wordExport";
+import { saveOrShareText } from "../../utils/mobileShare";
 
 const ALL_COLUMNS = [
   { key: "code", label: "Code", align: "left" },
@@ -368,15 +369,8 @@ const SubscriberDirectoryReport = ({
       .join(",");
 
     const csvContent = "\uFEFF" + [headers, ...bodyLines, footerLine].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `subscriber_report_${new Date().toISOString().split("T")[0]}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const fileName = `subscriber_report_${new Date().toISOString().split("T")[0]}.csv`;
+    saveOrShareText(csvContent, fileName, "text/csv;charset=utf-8;", "Subscriber Report (CSV)");
   }, [filteredRows, visibleColumns, footerRowData]);
 
   const handleExportWord = useCallback(async () => {

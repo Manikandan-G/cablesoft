@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { isMobileNative, saveOrShareText } from "../../utils/mobileShare";
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("en-IN");
 const currencyFormatters = new Map();
@@ -100,7 +101,10 @@ const PrintPreview = ({
 
   // Preview UI state
   const [currentPage, setCurrentPage] = useState(1);
-  const [previewZoom, setPreviewZoom] = useState(85);
+  const [previewZoom, setPreviewZoom] = useState(
+    () => (typeof window !== "undefined" && window.innerWidth < 768 ? 50 : 85)
+  );
+  const [mobileTab, setMobileTab] = useState("preview"); // preview | settings (used on < md)
   const [printing, setPrinting] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
 
@@ -536,6 +540,18 @@ const PrintPreview = ({
             text: result?.error || "Print job failed",
           });
         }
+      } else if (isMobileNative()) {
+        // Android / iOS Capacitor: save formatted report and open native Share sheet (WhatsApp / Print / Drive)
+        const safeName = `${(title || "cablesoft_report")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_")
+          .replace(/^_|_$/g, "")}_${new Date().toISOString().split("T")[0]}.html`;
+        await saveOrShareText(html, safeName, "text/html;charset=utf-8", title);
+        setStatusMessage({
+          type: "success",
+          text: `Report ready to share or print (${safeName})`,
+        });
+        onPrint?.();
       } else {
         // Browser fallback using hidden iframe (no popup blocker, clean cleanup)
         const iframe = document.createElement("iframe");
@@ -600,34 +616,124 @@ const PrintPreview = ({
   }
 
   const isSavePdf = destination === "save-as-pdf";
+  const isMobileApp = isMobileNative();
+  const primaryActionLabel = printing
+    ? isMobileApp
+      ? "Preparing..."
+      : isSavePdf
+      ? "Saving PDF..."
+      : "Printing..."
+    : isMobileApp
+    ? "Share / Print"
+    : isSavePdf
+    ? "Save PDF"
+    : "Print";
   const currentItems = allPages[currentPage - 1] || [];
   const isPageIncluded = selectedPageInfo.pages.includes(currentPage);
 
   return (
-    <div className="ads-modal-blanket" style={{ padding: "16px" }}>
+    <div
+      className="ads-modal-blanket p-2 sm:p-4"
+      style={{
+        paddingTop: "max(8px, env(safe-area-inset-top, 8px))",
+        paddingBottom: "max(8px, env(safe-area-inset-bottom, 8px))",
+      }}
+    >
       <div
-        className="w-full max-w-[1280px] h-[92vh] rounded-xl overflow-hidden flex flex-col md:flex-row"
+        className="w-full max-w-[1280px] h-[94dvh] md:h-[92vh] rounded-xl overflow-hidden flex flex-col md:flex-row"
         style={{
           backgroundColor: "var(--ds-surface)",
           border: "1px solid var(--ds-border)",
           boxShadow: "var(--ds-shadow-overlay)",
         }}
       >
+        {/* MOBILE-ONLY HEADER + TAB SWITCHER (< md) */}
+        <div
+          className="md:hidden flex-shrink-0 px-3.5 py-2.5 flex items-center justify-between gap-2"
+          style={{
+            backgroundColor: "var(--ds-surface)",
+            borderBottom: "1px solid var(--ds-border)",
+          }}
+        >
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold truncate" style={{ color: "var(--ds-text)" }}>
+              Print Preview
+            </h2>
+            <p className="text-[11px] ads-tabular" style={{ color: "var(--ds-text-subtlest)" }}>
+              {items.length} records · {selectedPageInfo.pages.length} pg
+            </p>
+          </div>
+
+          <div
+            className="inline-flex rounded-lg p-0.5 flex-shrink-0"
+            style={{
+              backgroundColor: "var(--ds-surface-sunken)",
+              border: "1px solid var(--ds-border)",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setMobileTab("preview")}
+              className="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor:
+                  mobileTab === "preview"
+                    ? "var(--ds-background-brand-bold)"
+                    : "transparent",
+                color:
+                  mobileTab === "preview"
+                    ? "var(--ds-text-inverse)"
+                    : "var(--ds-text-subtle)",
+              }}
+            >
+              Preview
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab("settings")}
+              className="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor:
+                  mobileTab === "settings"
+                    ? "var(--ds-background-brand-bold)"
+                    : "transparent",
+                color:
+                  mobileTab === "settings"
+                    ? "var(--ds-text-inverse)"
+                    : "var(--ds-text-subtle)",
+              }}
+            >
+              Settings
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="ads-btn ads-btn-subtle px-2 py-1 text-lg leading-none flex-shrink-0"
+            aria-label="Close print preview"
+          >
+            ×
+          </button>
+        </div>
+
         {/* LEFT PANE: Live Interactive Paper Preview Canvas (Chrome Print Style) */}
         <div
-          className="flex-1 flex flex-col min-w-0 min-h-0"
+          className={`${
+            mobileTab === "preview" ? "flex" : "hidden"
+          } md:flex flex-1 flex-col min-w-0 min-h-0`}
           style={{ backgroundColor: "#323639" }}
         >
           {/* Floating Preview Toolbar */}
           <div
-            className="px-4 py-2.5 flex items-center justify-between gap-3 flex-shrink-0"
+            className="px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 flex-shrink-0"
             style={{
               backgroundColor: "#242628",
               borderBottom: "1px solid rgba(255,255,255,0.1)",
               color: "#F1F2F4",
             }}
           >
-            <div className="flex items-center gap-2 text-xs">
+            <div className="hidden sm:flex items-center gap-2 text-xs">
               <span className="font-semibold truncate max-w-[220px]">{title}</span>
               <span className="opacity-60">•</span>
               <span className="opacity-80 ads-tabular">
@@ -849,17 +955,19 @@ const PrintPreview = ({
           </div>
         </div>
 
-        {/* RIGHT PANE: Chrome-Style Print Settings Sidebar (340px, ADS Styled) */}
+        {/* RIGHT PANE: Chrome-Style Print Settings Sidebar (340px on desktop, tab on mobile) */}
         <aside
-          className="w-full md:w-[340px] flex flex-col flex-shrink-0 min-h-0"
+          className={`${
+            mobileTab === "settings" ? "flex flex-1" : "hidden"
+          } md:flex md:flex-none w-full md:w-[340px] flex-col min-h-0`}
           style={{
             backgroundColor: "var(--ds-surface)",
             borderLeft: "1px solid var(--ds-border)",
           }}
         >
-          {/* Sidebar Header */}
+          {/* Sidebar Header (desktop only — mobile uses top tab header) */}
           <div
-            className="px-5 py-4 flex items-center justify-between flex-shrink-0"
+            className="hidden md:flex px-5 py-4 items-center justify-between flex-shrink-0"
             style={{ borderBottom: "1px solid var(--ds-border)" }}
           >
             <div>
@@ -1214,9 +1322,9 @@ const PrintPreview = ({
             </div>
           </div>
 
-          {/* Sticky Footer Actions */}
+          {/* Sticky Footer Actions (desktop sidebar footer) */}
           <div
-            className="px-5 py-3.5 flex items-center justify-end gap-2.5 flex-shrink-0"
+            className="hidden md:flex px-5 py-3.5 items-center justify-end gap-2.5 flex-shrink-0"
             style={{ borderTop: "1px solid var(--ds-border)" }}
           >
             <button type="button" onClick={onClose} className="ads-btn ads-btn-secondary">
@@ -1228,10 +1336,35 @@ const PrintPreview = ({
               disabled={printing || !selectedPageInfo.valid}
               className="ads-btn ads-btn-primary"
             >
-              {printing ? (isSavePdf ? "Saving PDF..." : "Printing...") : isSavePdf ? "Save PDF" : "Print"}
+              {primaryActionLabel}
             </button>
           </div>
         </aside>
+
+        {/* MOBILE-ONLY STICKY FOOTER (always visible on both Preview & Settings tabs) */}
+        <div
+          className="md:hidden px-4 py-3 flex items-center justify-between gap-2.5 flex-shrink-0"
+          style={{
+            backgroundColor: "var(--ds-surface)",
+            borderTop: "1px solid var(--ds-border)",
+          }}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            className="ads-btn ads-btn-secondary flex-1 justify-center text-xs py-2"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleExecutePrint}
+            disabled={printing || !selectedPageInfo.valid}
+            className="ads-btn ads-btn-primary flex-1 justify-center text-xs py-2"
+          >
+            {primaryActionLabel}
+          </button>
+        </div>
       </div>
     </div>
   );

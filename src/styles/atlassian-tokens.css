@@ -920,6 +920,59 @@ body {
 }
 
 /* ==========================================================================
+   Mobile & Safe-Area Responsive Polish (< 768px)
+   ========================================================================== */
+html,
+body,
+#root {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+.ads-topbar {
+  padding-top: env(safe-area-inset-top, 0px);
+  height: calc(54px + env(safe-area-inset-top, 0px));
+}
+
+@media (max-width: 767px) {
+  .ds-sidebar.mobile-collapsed {
+    display: none !important;
+  }
+
+  .ds-sidebar.mobile-open {
+    position: fixed;
+    top: calc(54px + env(safe-area-inset-top, 0px));
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    width: 256px !important;
+    box-shadow: var(--ds-shadow-overlay);
+  }
+
+  .ads-page-header {
+    padding: 12px 14px;
+  }
+
+  .ads-page-title {
+    font-size: 18px;
+  }
+
+  .ads-featured-visual,
+  .ads-featured-side {
+    padding: 18px 16px;
+  }
+
+  .ads-featured-side {
+    border-left: none;
+    border-top: 1px solid var(--ds-border);
+  }
+
+  .ads-panel-header {
+    padding: 10px 14px;
+  }
+}
+
+/* ==========================================================================
    ADS Quick Action Tile
    ========================================================================== */
 .ads-quick-action {

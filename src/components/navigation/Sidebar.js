@@ -91,19 +91,35 @@ const Sidebar = ({
     } else {
       setCurrentPage(item.id);
       setCurrentSubmenu("");
+      if (typeof window !== "undefined" && window.innerWidth < 768) {
+        setSidebarCollapsed(true);
+      }
     }
   };
 
   const handleSubmenuClick = (pageId, submenuId) => {
     setCurrentPage(pageId);
     setCurrentSubmenu(submenuId);
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setSidebarCollapsed(true);
+    }
   };
 
   return (
-    <aside
-      className="ds-sidebar"
-      style={{ width: sidebarCollapsed ? "56px" : "240px" }}
-    >
+    <>
+      {/* Mobile slide-over backdrop */}
+      {!sidebarCollapsed && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          onClick={() => setSidebarCollapsed(true)}
+        />
+      )}
+      <aside
+        className={`ds-sidebar ${
+          sidebarCollapsed ? "mobile-collapsed" : "mobile-open"
+        }`}
+        style={{ width: sidebarCollapsed ? "56px" : "240px" }}
+      >
       {/* Navigation Links */}
       <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
         {!sidebarCollapsed && (
@@ -188,6 +204,7 @@ const Sidebar = ({
         })}
       </nav>
     </aside>
+    </>
   );
 };
 

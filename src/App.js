@@ -5,6 +5,7 @@ import TopNav from "./components/navigation/TopNav";
 import UpdateBanner from "./components/common/UpdateBanner";
 import GlobalTooltip from "./components/common/GlobalTooltip";
 import MigrationModal from "./components/common/MigrationModal";
+import BackupRestoreModal from "./components/common/BackupRestoreModal";
 import { ToastProvider } from "./components/common/Toast";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import "./styles/App.css";
@@ -80,6 +81,7 @@ function App() {
     () => typeof window !== "undefined" && window.innerWidth < 1280
   );
   const [showMigrateModal, setShowMigrateModal] = useState(false);
+  const [showBackupModal, setShowBackupModal] = useState(false);
 
   // Auto-adapt sidebar when resizing across laptop/desktop breakpoints
   useEffect(() => {
@@ -329,12 +331,21 @@ function App() {
             appVersion={appVersion}
             isElectron={isElectron}
             onOpenMigrate={() => setShowMigrateModal(true)}
+            onOpenBackup={() => setShowBackupModal(true)}
           />
 
           <MigrationModal
             isOpen={showMigrateModal}
             onClose={() => setShowMigrateModal(false)}
             onMigrationComplete={() => {
+              handleRefresh();
+            }}
+          />
+
+          <BackupRestoreModal
+            isOpen={showBackupModal}
+            onClose={() => setShowBackupModal(false)}
+            onRestoreComplete={() => {
               handleRefresh();
             }}
           />

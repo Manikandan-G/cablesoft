@@ -7,6 +7,11 @@
   "main": "electron/main.js",
   "private": true,
   "dependencies": {
+    "@capacitor-community/sqlite": "^8.1.1",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/share": "^8.0.3",
     "docx": "^9.5.1",
     "electron-updater": "^6.8.11",
     "file-saver": "^2.0.5",
@@ -29,7 +34,9 @@
     "release:win": "npm run build && electron-builder --win nsis --publish always",
     "release:linux": "npm run build && electron-builder --linux AppImage --publish always",
     "dist": "npm run build && electron-builder --publish=never",
-    "dist-all": "npm run build && electron-builder --win nsis --linux AppImage --publish=never"
+    "dist-all": "npm run build && electron-builder --win nsis --linux AppImage --publish=never",
+    "cap:sync": "npm run build && npx cap sync android",
+    "cap:open:android": "npx cap open android"
   },
   "eslintConfig": {
     "extends": [
@@ -50,6 +57,7 @@
     ]
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.8.0",
     "@testing-library/react": "^16.3.0",
