@@ -847,7 +847,7 @@ const SubscriberDirectoryReport = ({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold" style={{ color: "var(--ds-text-subtle)" }}>
+                        <span className="text-xs font-semibold ads-tabular" style={{ color: "var(--ds-text-subtle)" }}>
                           {sub.code}
                         </span>
                         <span
@@ -1022,7 +1022,9 @@ const SubscriberDirectoryReport = ({
                           <td
                             key={col.key}
                             className={
-                              col.key === "code" ? "font-mono text-xs font-semibold" : ""
+                              col.key === "code" || col.key === "box_no"
+                                ? "ads-tabular font-semibold"
+                                : ""
                             }
                           >
                             {sub[col.key] || "-"}

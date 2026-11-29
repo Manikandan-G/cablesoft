@@ -264,7 +264,7 @@ const DataTable = ({
       case "currency":
       case "number":
         return (
-          <span className="font-mono text-right" style={customStyle}>
+          <span className="ads-tabular font-medium text-right" style={customStyle}>
             {formattedValue}
           </span>
         );
@@ -326,7 +326,20 @@ const DataTable = ({
         }
         return <span style={customStyle}>{formattedValue}</span>;
       default:
-        return <span style={customStyle}>{formattedValue}</span>;
+        return (
+          <span
+            className={
+              column.customFont === "Bamini"
+                ? "subscriber-name"
+                : column.key === "code" || column.key === "box_no"
+                ? "ads-tabular"
+                : undefined
+            }
+            style={customStyle}
+          >
+            {formattedValue}
+          </span>
+        );
     }
   };
 
@@ -795,10 +808,15 @@ const DataTable = ({
                                 {column.title}
                               </div>
                               <div
-                                className={`text-xs truncate ${
-                                  isBamini ? "subscriber-name font-medium" : "font-medium"
+                                className={`truncate ${
+                                  isBamini
+                                    ? "subscriber-name font-medium"
+                                    : "text-sm font-medium"
                                 } ${
-                                  column.type === "currency" || column.type === "number"
+                                  column.type === "currency" ||
+                                  column.type === "number" ||
+                                  column.key === "code" ||
+                                  column.key === "box_no"
                                     ? "ads-tabular"
                                     : ""
                                 }`}

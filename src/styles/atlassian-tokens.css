@@ -567,7 +567,8 @@ body {
 }
 
 .ds-badge-blue,
-.ads-lozenge-info {
+.ads-lozenge-info,
+.ads-lozenge-inprogress {
   background-color: var(--ds-background-accent-blue-subtler);
   color: var(--ds-text-accent-blue);
 }
@@ -585,17 +586,20 @@ body {
 }
 
 .ds-badge-red,
-.ads-lozenge-danger {
+.ads-lozenge-danger,
+.ads-lozenge-removed {
   background-color: var(--ds-background-accent-red-subtler);
   color: var(--ds-text-accent-red);
 }
 
-.ads-lozenge-purple {
+.ads-lozenge-purple,
+.ads-lozenge-moved {
   background-color: var(--ds-background-accent-purple-subtler);
   color: var(--ds-text-accent-purple);
 }
 
-.ads-lozenge-neutral {
+.ads-lozenge-neutral,
+.ads-lozenge-default {
   background-color: var(--ds-background-neutral);
   color: var(--ds-text-subtle);
 }
@@ -1017,7 +1021,17 @@ body,
    ========================================================================== */
 .dark .bg-white { background-color: var(--ds-surface-raised); }
 .dark .bg-gray-50 { background-color: var(--ds-surface-sunken); }
-.dark .bg-gray-100 { background-color: var(--ds-surface-overlay); }
+.dark .bg-gray-100,
+.dark .bg-gray-200,
+.dark .bg-gray-300 { background-color: var(--ds-surface-overlay); }
+.dark .bg-blue-50,
+.dark .bg-blue-100 { background-color: var(--ds-background-accent-blue-subtler); }
+.dark .bg-green-50,
+.dark .bg-green-100 { background-color: var(--ds-background-accent-green-subtler); }
+.dark .bg-yellow-50,
+.dark .bg-yellow-100 { background-color: var(--ds-background-accent-orange-subtler); }
+.dark .bg-red-50,
+.dark .bg-red-100 { background-color: var(--ds-background-accent-red-subtler); }
 .dark .border-gray-100,
 .dark .border-gray-200,
 .dark .border-gray-300 { border-color: var(--ds-border); }
@@ -1027,6 +1041,18 @@ body,
 .dark .text-gray-600 { color: var(--ds-text-subtle); }
 .dark .text-gray-500,
 .dark .text-gray-400 { color: var(--ds-text-subtlest); }
+.dark .text-blue-600,
+.dark .text-blue-700,
+.dark .text-blue-800 { color: var(--ds-text-accent-blue); }
+.dark .text-green-600,
+.dark .text-green-700,
+.dark .text-green-800 { color: var(--ds-text-accent-green); }
+.dark .text-yellow-600,
+.dark .text-yellow-700,
+.dark .text-yellow-800 { color: var(--ds-text-accent-orange); }
+.dark .text-red-600,
+.dark .text-red-700,
+.dark .text-red-800 { color: var(--ds-text-accent-red); }
 .dark input:not([type="checkbox"]):not([type="radio"]),
 .dark select,
 .dark textarea {
