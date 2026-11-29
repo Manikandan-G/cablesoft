@@ -37,6 +37,7 @@ const navigationItems = [
     tooltip: "Generate, print, and export analytical reports",
     icon: "M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z",
     submenus: [
+      { id: "subscriber-report", name: "Subscriber Report", tooltip: "Filter subscribers by area, street, prepaid/postpaid, active/inactive and print with totals" },
       { id: "subscribers", name: "Subscriber Timeline", tooltip: "Inspect a subscriber's full chronological history" },
       { id: "billing", name: "Billing Reports", tooltip: "Filter and export generated bills and collection receipts" },
       { id: "connections", name: "Connection Activity", tooltip: "Review service activations and deactivations" },

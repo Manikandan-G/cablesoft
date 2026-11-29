@@ -2,10 +2,28 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import ReportsFilterHeader from "../components/common/ReportsFilterHeader";
 import { DatabaseService } from "../services/databaseService";
 import SubscriberReports from "./reports/SubscriberReports";
+import SubscriberDirectoryReport from "./reports/SubscriberDirectoryReport";
 import BillingReports from "./reports/BillingReports";
 import ConnectionReports from "./reports/ConnectionReports";
 import PaymentReports from "./reports/PaymentReports";
 import { formatDate } from "./reports/reportUtils";
+
+const fetchSubscriberDirectoryData = async () => {
+  try {
+    const [activeAccounts, deactivatedAccounts] = await Promise.all([
+      DatabaseService.getAllSubscribers(1),
+      DatabaseService.getAllSubscribers(0),
+    ]);
+    return {
+      type: "subscriber-report",
+      data: [...(activeAccounts || []), ...(deactivatedAccounts || [])],
+      summary: {},
+    };
+  } catch (error) {
+    console.error("Error in fetchSubscriberDirectoryData:", error);
+    return { type: "subscriber-report", data: [], summary: {} };
+  }
+};
 
 const fetchSubscriberReportData = async () => ({
   type: "subscribers",
@@ -201,6 +219,9 @@ const ReportsPage = ({
     try {
       let data = null;
       switch (submenu) {
+        case "subscriber-report":
+          data = await fetchSubscriberDirectoryData();
+          break;
         case "subscribers":
           data = await fetchSubscriberReportData();
           break;
@@ -286,13 +307,17 @@ const ReportsPage = ({
 
   // Single unified effect driven by submenu + filters (eliminates duplicate initial fetches & race conditions)
   useEffect(() => {
-    if (filters.fromDate && filters.toDate) {
+    if (currentSubmenu === "subscriber-report") {
+      fetchReportData("subscriber-report", filters);
+    } else if (filters.fromDate && filters.toDate) {
       fetchReportData(currentSubmenu, filters);
     }
   }, [currentSubmenu, filters, fetchReportData]);
 
   const getPageTitle = () => {
     switch (currentSubmenu) {
+      case "subscriber-report":
+        return "Subscriber Report";
       case "subscribers":
         return "Subscriber Reports";
       case "billing":
@@ -310,6 +335,16 @@ const ReportsPage = ({
     const commonProps = { filters, loading, data: reportData, formatDate };
 
     switch (currentSubmenu) {
+      case "subscriber-report":
+        return (
+          <SubscriberDirectoryReport
+            loading={loading}
+            data={reportData}
+            areas={areas}
+            streets={streets}
+            onRefresh={() => fetchReportData("subscriber-report", filters)}
+          />
+        );
       case "subscribers":
         return <SubscriberReports {...commonProps} />;
       case "billing":
@@ -346,16 +381,18 @@ const ReportsPage = ({
 
   return (
     <div className="ads-page p-6" style={{ backgroundColor: "var(--ds-surface)" }}>
-      <div className="flex-shrink-0">
-        <ReportsFilterHeader
-          title={getPageTitle()}
-          onFiltersChange={handleFiltersChange}
-          areas={areas}
-          streets={streets}
-          loading={loading}
-          showExport={true}
-        />
-      </div>
+      {currentSubmenu !== "subscriber-report" && (
+        <div className="flex-shrink-0">
+          <ReportsFilterHeader
+            title={getPageTitle()}
+            onFiltersChange={handleFiltersChange}
+            areas={areas}
+            streets={streets}
+            loading={loading}
+            showExport={true}
+          />
+        </div>
+      )}
 
       <div className="flex-1 overflow-y-auto space-y-5">
         {renderReportContent()}

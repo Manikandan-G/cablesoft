@@ -75,6 +75,8 @@ const PrintPreview = ({
   onClose,
   onPrint,
   itemsPerPage: initialItemsPerPage = 20,
+  footerRow = null,
+  customSummary = null,
 }) => {
   // Chrome-style print settings state
   const [printers, setPrinters] = useState([]);
@@ -393,16 +395,40 @@ const PrintPreview = ({
             </div>`
           : "";
 
+        const summaryEntries = [
+          ...Object.values(summaryData),
+          ...(Array.isArray(customSummary) ? customSummary : []),
+        ];
+
         const summaryHtml =
-          isLastSelected && Object.keys(summaryData).length > 0
+          isLastSelected && summaryEntries.length > 0
             ? `<div class="summary-box">
                 <div class="summary-title">Summary</div>
                 <div class="summary-grid">
-                  ${Object.values(summaryData)
+                  ${summaryEntries
                     .map((s) => `<div><strong>${escapeHtml(s.label)}:</strong> ${escapeHtml(s.value)}</div>`)
                     .join("")}
                 </div>
               </div>`
+            : "";
+
+        const footerRowHtml =
+          isLastSelected && footerRow
+            ? `<tfoot>
+                <tr style="background:${backgroundGraphics ? "#E9F2FF" : "#FFFFFF"} !important;font-weight:700;">
+                  ${columns
+                    .map((col, colIdx) => {
+                      const cellVal =
+                        footerRow[col.key] !== undefined
+                          ? footerRow[col.key]
+                          : colIdx === 0
+                          ? "TOTAL"
+                          : "";
+                      return `<td class="${col.type === "currency" || col.type === "number" ? "num" : ""}" style="border-top:2px solid #172B4D;font-weight:700;">${escapeHtml(cellVal)}</td>`;
+                    })
+                    .join("")}
+                </tr>
+              </tfoot>`
             : "";
 
         const footerHtml = showHeadersFooters
@@ -450,6 +476,7 @@ const PrintPreview = ({
                   )
                   .join("")}
               </tbody>
+              ${footerRowHtml}
             </table>
             ${summaryHtml}
             ${footerHtml}
@@ -753,24 +780,60 @@ const PrintPreview = ({
                       </tr>
                     ))}
                   </tbody>
+                  {currentPage === totalPages && footerRow && (
+                    <tfoot>
+                      <tr
+                        style={{
+                          backgroundColor: backgroundGraphics ? "#E9F2FF" : "#FFFFFF",
+                          fontWeight: 700,
+                        }}
+                      >
+                        {columns.map((column, colIdx) => {
+                          const cellVal =
+                            footerRow[column.key] !== undefined
+                              ? footerRow[column.key]
+                              : colIdx === 0
+                              ? "TOTAL"
+                              : "";
+                          return (
+                            <td
+                              key={column.key}
+                              className={`border border-gray-400 border-t-2 border-t-gray-800 px-2 py-1.5 font-bold text-gray-900 ${
+                                column.type === "currency" || column.type === "number"
+                                  ? "text-right ads-tabular"
+                                  : ""
+                              }`}
+                            >
+                              {cellVal}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
 
                 {/* Summary on last page */}
-                {currentPage === totalPages && Object.keys(summaryData).length > 0 && (
-                  <div
-                    className="mt-3 p-2.5 border border-gray-300 rounded text-[10px]"
-                    style={{ backgroundColor: backgroundGraphics ? "#F7F8F9" : "#FFFFFF" }}
-                  >
-                    <div className="font-bold mb-1">Summary</div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {Object.entries(summaryData).map(([key, s]) => (
-                        <div key={key}>
-                          <strong>{s.label}:</strong> {s.value}
-                        </div>
-                      ))}
+                {currentPage === totalPages &&
+                  (Object.keys(summaryData).length > 0 ||
+                    (Array.isArray(customSummary) && customSummary.length > 0)) && (
+                    <div
+                      className="mt-3 p-2.5 border border-gray-300 rounded text-[10px] text-gray-900"
+                      style={{ backgroundColor: backgroundGraphics ? "#F7F8F9" : "#FFFFFF" }}
+                    >
+                      <div className="font-bold mb-1">Summary</div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          ...Object.values(summaryData),
+                          ...(Array.isArray(customSummary) ? customSummary : []),
+                        ].map((s, idx) => (
+                          <div key={idx}>
+                            <strong>{s.label}:</strong> {s.value}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
                 {/* Live Footer */}
                 {showHeadersFooters && (
