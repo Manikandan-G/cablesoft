@@ -12,8 +12,8 @@ npm run electron-dev
 Build React and package installers locally (without publishing to GitHub):
 
 ```bash
-npm run dist           # Current OS installer -> dist/
-npm run dist-linux     # Linux AppImage -> dist/
+npm run build:win      # Windows NSIS (.exe) -> dist/
+npm run build:linux    # Linux AppImage -> dist/
 npm run dist-all       # Windows NSIS (.exe) + Linux AppImage -> dist/
 ```
 
@@ -42,7 +42,10 @@ In `package.json`, set your GitHub owner and repository name under `build.publis
 
 ### Publishing a New Release (GitHub Actions)
 
-`.github/workflows/release.yml` builds and publishes **Windows NSIS (`.exe` + `latest.yml` + `.blockmap`)** and **Linux (`AppImage` + `latest-linux.yml`)** installers automatically when a version tag is pushed:
+Two separate GitHub Actions workflows build and publish automatically when a version tag (`v*`) is pushed (or manually via **Run workflow**):
+
+- `.github/workflows/release-windows.yml` — runs `npm run release:win` (**Windows NSIS `.exe` + `latest.yml` + `.blockmap`**)
+- `.github/workflows/release-linux.yml` — runs `npm run release:linux` (**Linux `AppImage` + `latest-linux.yml`**)
 
 ```bash
 # 1. Bump "version" in package.json (e.g., 3.0.0 -> 3.0.1)

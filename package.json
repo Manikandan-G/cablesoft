@@ -23,10 +23,12 @@
     "electron": "electron .",
     "electron-dev": "concurrently \"npm start\" \"wait-on http://localhost:3000 && electron .\"",
     "electron-pack": "npm run build && electron-builder",
+    "build:win": "npm run build && electron-builder --win nsis --publish=never",
+    "build:linux": "npm run build && electron-builder --linux AppImage --publish=never",
+    "release:win": "npm run build && electron-builder --win nsis --publish always",
+    "release:linux": "npm run build && electron-builder --linux AppImage --publish always",
     "dist": "npm run build && electron-builder --publish=never",
-    "dist-linux": "npm run build && electron-builder --linux AppImage --publish=never",
-    "dist-all": "npm run build && electron-builder --win nsis --linux AppImage --publish=never",
-    "dist-publish": "npm run build && electron-builder --win nsis --publish always"
+    "dist-all": "npm run build && electron-builder --win nsis --linux AppImage --publish=never"
   },
   "eslintConfig": {
     "extends": [
