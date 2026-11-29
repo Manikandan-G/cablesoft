@@ -94,9 +94,9 @@ const PaymentsPage = () => {
       )}
 
       {/* Main Split Workspace */}
-      <main className="flex-1 overflow-hidden p-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 h-full">
-          <section className="ads-panel lg:col-span-5">
+      <main className="flex-1 overflow-y-auto xl:overflow-hidden p-4 sm:p-5 lg:p-6">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 lg:gap-5 xl:h-full">
+          <section className="ads-panel xl:col-span-5">
             <div className="ads-panel-header">
               <div>
                 <h2 className="ads-panel-title">Record Payment</h2>
@@ -114,7 +114,7 @@ const PaymentsPage = () => {
             </div>
           </section>
 
-          <section className="ads-panel lg:col-span-7">
+          <section className="ads-panel xl:col-span-7 min-h-[420px] xl:min-h-0">
             <div className="ads-panel-header">
               <div>
                 <h2 className="ads-panel-title">Payment History</h2>

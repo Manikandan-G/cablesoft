@@ -76,8 +76,21 @@ function App() {
 
   const [currentPage, setCurrentPage] = useState("home");
   const [currentSubmenu, setCurrentSubmenu] = useState("add");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 1280
+  );
   const [showMigrateModal, setShowMigrateModal] = useState(false);
+
+  // Auto-adapt sidebar when resizing across laptop/desktop breakpoints
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 1024) {
+        setSidebarCollapsed(true);
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
   const [editingItem, setEditingItem] = useState(null);
 
   useEffect(() => {

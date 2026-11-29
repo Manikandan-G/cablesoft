@@ -38,7 +38,7 @@ const TopNav = ({
   };
 
   return (
-    <header className="ads-topbar" style={{ height: "54px", padding: "0 20px" }}>
+    <header className="ads-topbar px-3 sm:px-5" style={{ height: "54px" }}>
       {/* Left: Sidebar Toggle + Geometric Atlassian-style Brand Lockup */}
       <div className="flex items-center gap-3">
         <button
@@ -76,8 +76,8 @@ const TopNav = ({
       </div>
 
       {/* Right: Clean Underline Tabs + Create + Theme Pill (matching atlassian.design) */}
-      <div className="flex items-center gap-6">
-        <nav className="hidden md:flex items-center gap-5">
+      <div className="flex items-center gap-3 lg:gap-5 min-w-0">
+        <nav className="hidden lg:flex items-center gap-4 xl:gap-5">
           {TOP_TABS.map((tab) => (
             <button
               key={tab.id}

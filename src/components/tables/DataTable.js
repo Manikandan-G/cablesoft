@@ -619,17 +619,15 @@ const DataTable = ({
               />
               {enableExport && (
                 <>
-                  {/* Export CSV Button - Atlassian Style */}
+                  {/* Export CSV Button - ADS Compact */}
                   <button
                     onClick={handleExportCSV}
-                    className="ds-button ds-button-secondary"
-                    style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: 'var(--ds-space-050)', 
-                      backgroundColor: 'var(--ds-background-accent-green-subtle)',
-                      color: 'var(--ds-text-accent-green)',
-                      borderColor: 'var(--ds-border-accent-green)'
+                    className="ads-btn text-xs flex items-center gap-1.5 whitespace-nowrap"
+                    style={{
+                      padding: "5px 10px",
+                      backgroundColor: "var(--ds-background-accent-green-subtler)",
+                      color: "var(--ds-text-accent-green)",
+                      borderColor: "var(--ds-border-accent-green)",
                     }}
                     title={
                       selectedItems.length > 0
@@ -638,7 +636,7 @@ const DataTable = ({
                     }
                   >
                     <svg
-                      className="h-4 w-4"
+                      className="h-3.5 w-3.5"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -653,17 +651,15 @@ const DataTable = ({
                     <span>CSV</span>
                   </button>
 
-                  {/* Export Word Button - Atlassian Style */}
+                  {/* Export Word Button - ADS Compact */}
                   <button
                     onClick={handleExportWord}
                     disabled={exportLoading}
-                    className="ds-button ds-button-primary"
-                    style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: 'var(--ds-space-050)',
+                    className="ads-btn ads-btn-primary text-xs flex items-center gap-1.5 whitespace-nowrap"
+                    style={{
+                      padding: "5px 10px",
                       opacity: exportLoading ? 0.6 : 1,
-                      cursor: exportLoading ? 'not-allowed' : 'pointer'
+                      cursor: exportLoading ? "not-allowed" : "pointer",
                     }}
                     title={
                       selectedItems.length > 0
@@ -673,7 +669,7 @@ const DataTable = ({
                   >
                     {exportLoading ? (
                       <svg
-                        className="animate-spin h-4 w-4"
+                        className="animate-spin h-3.5 w-3.5"
                         fill="none"
                         viewBox="0 0 24 24"
                       >
@@ -693,7 +689,7 @@ const DataTable = ({
                       </svg>
                     ) : (
                       <svg
-                        className="h-4 w-4"
+                        className="h-3.5 w-3.5"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -714,14 +710,12 @@ const DataTable = ({
               {enablePrint && (
                 <button
                   onClick={handlePrint}
-                  className="ds-button ds-button-secondary"
-                  style={{ 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    gap: 'var(--ds-space-050)',
-                    backgroundColor: 'var(--ds-background-accent-purple-subtle)',
-                    color: 'var(--ds-text-accent-purple)',
-                    borderColor: 'var(--ds-border-accent-purple)'
+                  className="ads-btn text-xs flex items-center gap-1.5 whitespace-nowrap"
+                  style={{
+                    padding: "5px 10px",
+                    backgroundColor: "var(--ds-background-accent-purple-subtler)",
+                    color: "var(--ds-text-accent-purple)",
+                    borderColor: "var(--ds-border-accent-purple)",
                   }}
                   title={
                     selectedItems.length > 0
@@ -730,7 +724,7 @@ const DataTable = ({
                   }
                 >
                   <svg
-                    className="h-4 w-4"
+                    className="h-3.5 w-3.5"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"

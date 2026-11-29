@@ -290,10 +290,10 @@ const HelpDocsPage = ({ onNavigate, onOpenMigrate }) => {
       </header>
 
       {/* Split Docs Layout */}
-      <main className="flex-1 overflow-hidden p-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 h-full">
+      <main className="flex-1 overflow-y-auto xl:overflow-hidden p-4 sm:p-5 lg:p-6">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 lg:gap-5 xl:h-full">
           {/* Left Topic Index */}
-          <aside className="ads-panel lg:col-span-4">
+          <aside className="ads-panel xl:col-span-4">
             <div className="ads-panel-header">
               <div>
                 <h2 className="ads-panel-title">Topics</h2>
@@ -357,7 +357,7 @@ const HelpDocsPage = ({ onNavigate, onOpenMigrate }) => {
           </aside>
 
           {/* Right Article Viewer */}
-          <section className="ads-panel lg:col-span-8">
+          <section className="ads-panel xl:col-span-8 min-h-[420px] xl:min-h-0">
             {currentSection ? (
               <>
                 <div className="ads-panel-header flex-wrap gap-3">
