@@ -104,9 +104,11 @@
       "icon": "assets/icon.png",
       "category": "Office",
       "desktop": {
-        "Name": "CableSoft",
-        "Comment": "Cable TV Subscription Management System",
-        "Categories": "Office;Finance;"
+        "entry": {
+          "Name": "CableSoft",
+          "Comment": "Cable TV Subscription Management System",
+          "Categories": "Office;Finance;"
+        }
       },
       "target": [
         {
