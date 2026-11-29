@@ -1,0 +1,6 @@
+-- database: ./masterdb.db
+
+-- Change Last bill date to null for everyone
+UPDATE subscribers
+SET last_bill_date = NULL;
+

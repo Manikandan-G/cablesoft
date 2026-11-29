@@ -1,0 +1,375 @@
+// Service for communicating with Electron's main process via IPC
+
+class DatabaseService {
+  static isElectron() {
+    return typeof window !== "undefined" && Boolean(window.electronAPI?.database);
+  }
+
+  // Invoke an IPC database method and unwrap `{ success, data, error }` -> `data`
+  static async _invoke(methodName, args = [], fallback = null) {
+    if (!this.isElectron()) {
+      if (fallback !== null) return fallback;
+      throw new Error("Electron API not available");
+    }
+    const result = await window.electronAPI.database[methodName](...args);
+    if (result && result.success) {
+      return result.data;
+    }
+    throw new Error(result?.error || `Database operation "${methodName}" failed`);
+  }
+
+  // Invoke an IPC database method and return the raw `{ success, data, error }` wrapper
+  static async _invokeRaw(methodName, args = []) {
+    if (!this.isElectron()) {
+      throw new Error("Electron API not available");
+    }
+    return window.electronAPI.database[methodName](...args);
+  }
+
+  // --- ITEM OPERATIONS ---
+
+  static getAllItems() {
+    return this._invoke("getAllItems", [], []);
+  }
+
+  static getItem(id) {
+    return this._invoke("getItem", [id]);
+  }
+
+  static createItem(itemData) {
+    return this._invoke("createItem", [itemData]);
+  }
+
+  static updateItem(id, itemData) {
+    return this._invoke("updateItem", [id, itemData]);
+  }
+
+  static deleteItem(id) {
+    return this._invoke("deleteItem", [id]);
+  }
+
+  static searchItems(searchTerm) {
+    return this._invoke("searchItems", [searchTerm], []);
+  }
+
+  // --- SUBSCRIBER OPERATIONS ---
+
+  static getAllSubscribers(accountState = 1, connectionState = null) {
+    return this._invoke("getAllSubscribers", [accountState, connectionState], []);
+  }
+
+  static getSubscriberByCode(code, accountState = 1) {
+    if (!code || !code.includes("-")) {
+      throw new Error("Invalid subscriber code format. Expected streetId-connectionId");
+    }
+    const [streetId, connectionId] = code.split("-");
+    return this._invoke("getSubscriberByCode", [
+      parseInt(streetId, 10),
+      parseInt(connectionId, 10),
+      accountState,
+    ]);
+  }
+
+  static createSubscriber(subscriberData) {
+    return this._invoke("createSubscriber", [subscriberData]);
+  }
+
+  static updateSubscriber(accountId, subscriberData) {
+    return this._invoke("updateSubscriber", [accountId, subscriberData]);
+  }
+
+  static updateAccountState(accountId, accountState) {
+    return this._invoke("updateAccountState", [accountId, accountState]);
+  }
+
+  static updateConnectionState(accountId, connectionState) {
+    return this._invoke("updateConnectionState", [accountId, connectionState]);
+  }
+
+  // --- BILLING OPERATIONS ---
+
+  static checkBillDue(accountId) {
+    return this._invoke("checkBillDue", [accountId]);
+  }
+
+  static generateBill(accountId) {
+    return this._invokeRaw("generateBill", [accountId]);
+  }
+
+  static generateBulkBills(options) {
+    return this._invokeRaw("generateBulkBills", [options]);
+  }
+
+  static processPayment(paymentData) {
+    return this._invokeRaw("processPayment", [paymentData]);
+  }
+
+  static getBills(accountId) {
+    return this._invoke("getBills", [accountId], []);
+  }
+
+  static getAllBills() {
+    return this._invoke("getAllBills", [], []);
+  }
+
+  static createBill(billData) {
+    return this._invokeRaw("createBill", [billData]);
+  }
+
+  static updateBill(billId, billData) {
+    return this._invokeRaw("updateBill", [billId, billData]);
+  }
+
+  static deleteBill(billId) {
+    return this._invokeRaw("deleteBill", [billId]);
+  }
+
+  static cancelBill(billId, reason = "") {
+    return this._invokeRaw("cancelBill", [billId, reason]);
+  }
+
+  static getBillById(billId, includeCancelled = false) {
+    return this._invoke("getBillById", [billId, includeCancelled]);
+  }
+
+  static getBillsByDateRange(startDate, endDate, filters = {}) {
+    return this._invoke("getBillsByDateRange", [startDate, endDate, filters], []);
+  }
+
+  static getBillingSummary(startDate, endDate, filters = {}) {
+    return this._invoke("getBillingSummary", [startDate, endDate, filters], {
+      total_bills: 0,
+      total_amount: 0,
+      paid_amount: 0,
+      outstanding_amount: 0,
+    });
+  }
+
+  // --- PAYMENT OPERATIONS ---
+
+  static getPayments(accountId) {
+    return this._invoke("getPayments", [accountId], []);
+  }
+
+  static updatePayment(paymentId, paymentData) {
+    return this._invoke("updatePayment", [paymentId, paymentData]);
+  }
+
+  static deletePayment(paymentId) {
+    return this._invoke("deletePayment", [paymentId]);
+  }
+
+  // --- SERVICE STATUS ---
+
+  static updateServiceStatus(accountId, status, suspensionDate = null, gracePeriodEnd = null) {
+    return this._invokeRaw("updateServiceStatus", [
+      accountId,
+      status,
+      suspensionDate,
+      gracePeriodEnd,
+    ]);
+  }
+
+  static updateAllServiceStatuses() {
+    return this._invokeRaw("updateAllServiceStatuses", []);
+  }
+
+  // --- CONNECTION ACTIVITY ---
+
+  static getConnectionActivity(accountId, limit = 50) {
+    return this._invoke("getConnectionActivity", [accountId, limit], []);
+  }
+
+  static getConnectionActivityByDate(
+    startDate,
+    endDate = null,
+    activityType = null,
+    limit = 1000
+  ) {
+    return this._invoke(
+      "getConnectionActivityByDate",
+      [startDate, endDate, activityType, limit],
+      []
+    );
+  }
+
+  static getConnectionActivitySummary(startDate, endDate = null) {
+    return this._invoke("getConnectionActivitySummary", [startDate, endDate], {
+      total_activities: 0,
+      activations: 0,
+      deactivations: 0,
+      affected_subscribers: 0,
+    });
+  }
+
+  // --- PAYMENT REPORTS ---
+
+  static getPaymentsByDateRange(startDate, endDate, filters = {}) {
+    return this._invoke("getPaymentsByDateRange", [startDate, endDate, filters], []);
+  }
+
+  static getPaymentsSummary(startDate, endDate, filters = {}) {
+    return this._invoke("getPaymentsSummary", [startDate, endDate, filters], {
+      total_payments: 0,
+      total_amount: 0,
+      average_payment: 0,
+    });
+  }
+
+  static getDailyPaymentCollections(startDate, endDate, filters = {}) {
+    return this._invoke("getDailyPaymentCollections", [startDate, endDate, filters], []);
+  }
+
+  static getPaymentMethodStats(startDate, endDate, filters = {}) {
+    return this._invoke("getPaymentMethodStats", [startDate, endDate, filters], []);
+  }
+
+  // --- SUBSCRIBER TIMELINE ---
+
+  static getSubscriberTimeline(subscriberCode) {
+    return this._invoke("getSubscriberTimeline", [subscriberCode]);
+  }
+
+  static searchSubscriberCodes(searchTerm) {
+    return this._invoke("searchSubscriberCodes", [searchTerm], []);
+  }
+}
+
+class AppService {
+  static async getVersion() {
+    return DatabaseService.isElectron()
+      ? window.electronAPI.getVersion()
+      : "Browser Mode";
+  }
+
+  static async getPlatform() {
+    return DatabaseService.isElectron()
+      ? window.electronAPI.system.platform()
+      : "browser";
+  }
+}
+
+const isPresent = (val) => val !== undefined && val !== null && val !== "";
+
+class ValidationUtils {
+  static validateItem(itemData) {
+    const errors = [];
+
+    if (!itemData.title || itemData.title.trim() === "") {
+      errors.push("Title is required");
+    }
+
+    if (itemData.title && itemData.title.length > 255) {
+      errors.push("Title must be less than 255 characters");
+    }
+
+    if (isPresent(itemData.price) && isNaN(parseFloat(itemData.price))) {
+      errors.push("Price must be a valid number");
+    }
+
+    if (isPresent(itemData.price) && parseFloat(itemData.price) < 0) {
+      errors.push("Price cannot be negative");
+    }
+
+    return {
+      isValid: errors.length === 0,
+      errors,
+    };
+  }
+
+  static validateSubscriber(subscriberData) {
+    const errors = [];
+
+    if (
+      !subscriberData.subscriber_name ||
+      subscriberData.subscriber_name.trim() === ""
+    ) {
+      errors.push("Subscriber name is required");
+    }
+
+    if (!subscriberData.code || !subscriberData.code.includes("-")) {
+      errors.push("Code is required in format: street_id-connection_id");
+    }
+
+    if (!subscriberData.box_no || subscriberData.box_no.trim() === "") {
+      errors.push("Box number is required");
+    }
+
+    if (!subscriberData.area || subscriberData.area.trim() === "") {
+      errors.push("Area is required");
+    }
+
+    if (!subscriberData.street || subscriberData.street.trim() === "") {
+      errors.push("Street is required");
+    }
+
+    if (
+      isPresent(subscriberData.advance_amount) &&
+      isNaN(parseFloat(subscriberData.advance_amount))
+    ) {
+      errors.push("Advance amount must be a valid number");
+    }
+
+    if (
+      isPresent(subscriberData.subscription_amount) &&
+      isNaN(parseFloat(subscriberData.subscription_amount))
+    ) {
+      errors.push("Subscription amount must be a valid number");
+    }
+
+    if (
+      isPresent(subscriberData.opening_balance) &&
+      isNaN(parseFloat(subscriberData.opening_balance))
+    ) {
+      errors.push("Opening balance must be a valid number");
+    }
+
+    return {
+      isValid: errors.length === 0,
+      errors,
+    };
+  }
+
+  static cleanItemData(itemData) {
+    return {
+      title: itemData.title?.trim() || "",
+      description: itemData.description?.trim() || "",
+      category: itemData.category?.trim() || "",
+      price: isPresent(itemData.price) ? parseFloat(itemData.price) : 0,
+    };
+  }
+
+  static cleanSubscriberData(subscriberData) {
+    const [streetId, connectionId] = subscriberData.code.split("-");
+
+    return {
+      subscriber_name: subscriberData.subscriber_name?.trim() || "",
+      street_id: parseInt(streetId, 10) || 0,
+      connection_id: parseInt(connectionId, 10) || 0,
+      box_no: subscriberData.box_no?.trim() || "",
+      area: subscriberData.area?.trim() || "",
+      street: subscriberData.street?.trim() || "",
+      advance_amount: isPresent(subscriberData.advance_amount)
+        ? parseFloat(subscriberData.advance_amount)
+        : 0,
+      subscription_amount: isPresent(subscriberData.subscription_amount)
+        ? parseFloat(subscriberData.subscription_amount)
+        : 0,
+      opening_balance: isPresent(subscriberData.opening_balance)
+        ? parseFloat(subscriberData.opening_balance)
+        : 0,
+      last_bill_date: subscriberData.last_bill_date || null,
+      account_state:
+        subscriberData.account_state !== undefined
+          ? subscriberData.account_state
+          : 1,
+      connection_state:
+        subscriberData.connection_state !== undefined
+          ? subscriberData.connection_state
+          : 1,
+    };
+  }
+}
+
+export { DatabaseService, AppService, ValidationUtils };
+export default DatabaseService;

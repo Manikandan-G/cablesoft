@@ -1,0 +1,27 @@
+/* Custom CSS for Cable TV Manager - Atlassian Design System */
+@import './atlassian-tokens.css';
+
+/* Custom Font Loading */
+@font-face {
+  font-family: 'Bamini';
+  src: url('../assets/fonts/BAPC.TTF') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'BAPC';
+  src: url('../assets/fonts/BAPC.TTF') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Root variables for layout */
+:root {
+  --sidebar-width: 280px;
+  --sidebar-collapsed-width: 80px;
+  --transition-duration: 200ms;
+  --transition-timing: cubic-bezier(0.4, 0, 0.2, 1);
+}
