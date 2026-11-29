@@ -69,8 +69,8 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "YOUR_GITHUB_USERNAME",
-        "repo": "cablesoftv3",
+        "owner": "Manikandan-G",
+        "repo": "cablesoft",
         "releaseType": "release"
       }
     ],
