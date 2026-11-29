@@ -379,9 +379,14 @@ const ReportsPage = ({
     }
   };
 
+  const isDirectoryReport = currentSubmenu === "subscriber-report";
+
   return (
-    <div className="ads-page p-3.5 sm:p-5 lg:p-6" style={{ backgroundColor: "var(--ds-surface)" }}>
-      {currentSubmenu !== "subscriber-report" && (
+    <div
+      className={`ads-page ${isDirectoryReport ? "p-0" : "p-3.5 sm:p-5 lg:p-6"}`}
+      style={{ backgroundColor: "var(--ds-surface)" }}
+    >
+      {!isDirectoryReport && (
         <div className="flex-shrink-0">
           <ReportsFilterHeader
             title={getPageTitle()}
@@ -394,7 +399,7 @@ const ReportsPage = ({
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto space-y-5">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-5 min-w-0">
         {renderReportContent()}
       </div>
     </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from
 import { useDatabase, useAppInfo } from "./hooks/useDatabase";
 import Sidebar from "./components/navigation/Sidebar";
 import TopNav from "./components/navigation/TopNav";
+import MobileBottomNav from "./components/navigation/MobileBottomNav";
 import UpdateBanner from "./components/common/UpdateBanner";
 import GlobalTooltip from "./components/common/GlobalTooltip";
 import MigrationModal from "./components/common/MigrationModal";
@@ -383,6 +384,12 @@ function App() {
               </div>
             </div>
           </div>
+
+          {/* Mobile Bottom Navigation Bar (< md) */}
+          <MobileBottomNav
+            currentPage={currentPage}
+            onNavigate={handleNavigate}
+          />
         </div>
       </ToastProvider>
     </ThemeProvider>

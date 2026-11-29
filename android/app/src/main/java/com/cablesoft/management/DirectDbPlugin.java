@@ -1,10 +1,17 @@
 package com.cablesoft.management;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
 import android.provider.Settings;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -216,5 +223,67 @@ public class DirectDbPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Export failed: " + e.getMessage(), e);
         }
+    }
+
+    // Keep reference to offscreen WebView until Android PrintManager finishes creating the print job
+    private WebView activePrintWebView;
+
+    @PluginMethod
+    public void printHtml(PluginCall call) {
+        final String html = call.getString("html", "");
+        final String jobName = call.getString("jobName", "CableSoft Report");
+        final boolean landscape = Boolean.TRUE.equals(call.getBoolean("landscape", false));
+
+        if (html == null || html.isEmpty()) {
+            call.reject("No printable HTML content provided");
+            return;
+        }
+
+        getActivity().runOnUiThread(() -> {
+            try {
+                WebView webView = new WebView(getActivity());
+                webView.getSettings().setJavaScriptEnabled(false);
+                webView.getSettings().setAllowFileAccess(true);
+                webView.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                        return false;
+                    }
+
+                    @Override
+                    public void onPageFinished(WebView view, String url) {
+                        PrintManager printManager = (PrintManager) getActivity().getSystemService(Context.PRINT_SERVICE);
+                        if (printManager == null) {
+                            call.reject("Android Print service is unavailable on this device");
+                            return;
+                        }
+                        PrintDocumentAdapter printAdapter = view.createPrintDocumentAdapter(jobName);
+                        PrintAttributes.Builder attrBuilder = new PrintAttributes.Builder()
+                                .setMediaSize(landscape
+                                        ? PrintAttributes.MediaSize.ISO_A4.asLandscape()
+                                        : PrintAttributes.MediaSize.ISO_A4)
+                                .setMinMargins(PrintAttributes.Margins.NO_MARGINS);
+                        printManager.print(jobName, printAdapter, attrBuilder.build());
+                        activePrintWebView = null;
+
+                        JSObject ret = new JSObject();
+                        ret.put("started", true);
+                        call.resolve(ret);
+                    }
+                });
+
+                activePrintWebView = webView;
+                webView.loadDataWithBaseURL(
+                        "file:///android_asset/public/",
+                        html,
+                        "text/html",
+                        "UTF-8",
+                        null
+                );
+            } catch (Exception e) {
+                activePrintWebView = null;
+                call.reject("Android print failed: " + e.getMessage(), e);
+            }
+        });
     }
 }

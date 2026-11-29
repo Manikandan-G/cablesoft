@@ -62,6 +62,14 @@ const GlobalTooltip = () => {
   const tooltipRef = useRef(null);
 
   useEffect(() => {
+    // Skip hover tooltips on touch-only devices (Android/iOS) so they never stick open after taps
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(hover: none)").matches
+    ) {
+      return undefined;
+    }
     const restoreNativeTitle = (el) => {
       if (!el) return;
       const saved = el.getAttribute("data-ads-title");

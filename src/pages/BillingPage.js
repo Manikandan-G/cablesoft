@@ -3,7 +3,7 @@ import { DatabaseService } from "../services/databaseService";
 import BillingForm from "../components/forms/BillingForm";
 import BulkBillingPanel from "../components/forms/BulkBillingPanel";
 import BillingHistoryTable from "../components/tables/BillingHistoryTable";
-import { BillingEmblem } from "../components/common/PageArtwork";
+import AdsPageHeader from "../components/ads/AdsPageHeader";
 import { parseLocalDate } from "../utils/dateUtils";
 
 const BillingPage = () => {
@@ -83,32 +83,19 @@ const BillingPage = () => {
 
   return (
     <div className="ads-page" style={{ backgroundColor: "var(--ds-surface)" }}>
-      {/* Modern Colorful ADS Header */}
-      <header
-        className="px-6 py-4 flex flex-wrap items-center justify-between gap-4 flex-shrink-0"
-        style={{
-          background: "var(--ads-rovo-gradient)",
-          borderBottom: "1px solid var(--ds-border)",
-        }}
-      >
-        <div className="flex items-center gap-3.5">
-          <BillingEmblem size={44} />
-          <div>
-            <h1 className="text-xl font-bold tracking-tight" style={{ color: "var(--ds-text)" }}>
-              Billing Management
-            </h1>
-            <p className="text-xs mt-0.5" style={{ color: "var(--ds-text-subtle)" }}>
-              Generate monthly invoices and review subscriber billing history
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 flex-wrap">
-          {/* Mode Switcher: Single Invoice vs Bulk Billing */}
+      {/* Official ADS Page Header */}
+      <AdsPageHeader
+        breadcrumbs={[
+          { label: "Billing" },
+          { label: activeMode === "bulk" ? "Bulk Billing" : "Single Invoice" },
+        ]}
+        title="Billing Management"
+        subtitle="Generate monthly invoices and review subscriber billing history"
+        actions={
           <div
-            className="inline-flex items-center p-1 rounded-full"
+            className="inline-flex items-center p-0.5 rounded-md"
             style={{
-              backgroundColor: "var(--ds-surface)",
+              backgroundColor: "var(--ds-surface-sunken)",
               border: "1px solid var(--ds-border)",
             }}
           >
@@ -123,7 +110,7 @@ const BillingPage = () => {
                   type="button"
                   data-tooltip={tab.tooltip}
                   onClick={() => setActiveMode(tab.id)}
-                  className="px-3.5 py-1 rounded-full text-xs font-semibold transition-colors"
+                  className="px-3 py-1 rounded text-xs font-semibold transition-colors"
                   style={{
                     backgroundColor: active
                       ? "var(--ds-background-brand-bold)"
@@ -138,7 +125,8 @@ const BillingPage = () => {
               );
             })}
           </div>
-
+        }
+        bottomBar={
           <div className="flex items-center gap-2 flex-wrap">
             {[
               { label: "Total", value: stats.total, dot: "var(--ads-blue)", tooltip: "Total active (non-cancelled) bills" },
@@ -149,16 +137,16 @@ const BillingPage = () => {
               <div
                 key={stat.label}
                 data-tooltip={stat.tooltip}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular"
-                style={{ backgroundColor: "var(--ds-surface)", border: "1px solid var(--ds-border)" }}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold ads-tabular"
+                style={{ backgroundColor: "var(--ds-surface-sunken)", border: "1px solid var(--ds-border)" }}
               >
                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: stat.dot }} />
                 <span>{stat.value} {stat.label}</span>
               </div>
             ))}
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {/* Status Banners */}
       {success && (
@@ -180,7 +168,7 @@ const BillingPage = () => {
       )}
 
       {/* Main Workspace */}
-      <main className="flex-1 overflow-y-auto xl:overflow-hidden p-4 sm:p-5 lg:p-6">
+      <main className="flex-1 overflow-y-auto xl:overflow-hidden p-3 sm:p-5 lg:p-6 pb-8">
         {activeMode === "bulk" ? (
           <BulkBillingPanel
             onSuccess={handleBillSuccess}

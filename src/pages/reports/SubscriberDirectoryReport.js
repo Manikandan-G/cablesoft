@@ -1,6 +1,9 @@
 import React, { useState, useMemo, useCallback } from "react";
 import ColumnVisibilityDropdown from "../../components/common/ColumnVisibilityDropdown";
 import PrintPreview from "../../components/common/PrintPreview";
+import AdsPageHeader from "../../components/ads/AdsPageHeader";
+import { AdsTableSkeleton } from "../../components/ads/AdsSkeleton";
+import AdsEmptyState from "../../components/ads/AdsEmptyState";
 import { exportTableToDocx } from "../../utils/wordExport";
 import { saveOrShareText } from "../../utils/mobileShare";
 
@@ -419,38 +422,71 @@ const SubscriberDirectoryReport = ({
     stats.total > 0 ? Math.round((stats.inactiveCount / stats.total) * 100) : 0;
 
   return (
-    <div className="space-y-5">
-      {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1
-            className="text-xl font-bold tracking-tight"
-            style={{ color: "var(--ds-text)" }}
-          >
-            Subscriber Report
-          </h1>
-          <p className="text-xs mt-0.5" style={{ color: "var(--ds-text-subtle)" }}>
-            Filter subscribers by area, street, plan type, connection status, and balance — print or export with Active &amp; Inactive totals
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <ColumnVisibilityDropdown
-            columns={ALL_COLUMNS}
-            hiddenKeys={hiddenColumns}
-            onToggle={handleToggleColumn}
-            onShowAll={handleShowAllColumns}
-          />
-          {onRefresh && (
+    <div className="min-w-0 max-w-full">
+      {/* Official ADS Page Header */}
+      <AdsPageHeader
+        breadcrumbs={[{ label: "Reports" }, { label: "Subscriber Report" }]}
+        title="Subscriber Report"
+        subtitle="Filter subscribers by area, street, plan type, connection status, and balance — print or export with Active & Inactive totals"
+        actions={
+          <>
+            <ColumnVisibilityDropdown
+              columns={ALL_COLUMNS}
+              hiddenKeys={hiddenColumns}
+              onToggle={handleToggleColumn}
+              onShowAll={handleShowAllColumns}
+            />
+            {onRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={loading}
+                data-tooltip="Reload subscriber records from database"
+                className="ads-btn ads-btn-default text-xs flex items-center gap-1.5"
+              >
+                <svg
+                  className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                  />
+                </svg>
+                Refresh
+              </button>
+            )}
             <button
               type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              data-tooltip="Reload subscriber records from database"
+              onClick={handleExportCSV}
+              disabled={filteredRows.length === 0}
+              data-tooltip="Download filtered report with Total row as CSV"
               className="ads-btn ads-btn-default text-xs flex items-center gap-1.5"
             >
+              CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleExportWord}
+              disabled={filteredRows.length === 0 || exportingWord}
+              data-tooltip="Download filtered report with Total row as Word (.docx)"
+              className="ads-btn ads-btn-default text-xs flex items-center gap-1.5"
+            >
+              {exportingWord ? "Exporting..." : "Word"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPrintPreview(true)}
+              disabled={filteredRows.length === 0}
+              data-tooltip="Open print preview with Total, Active, and Inactive footer row"
+              className="ads-btn ads-btn-primary text-xs flex items-center gap-1.5"
+            >
               <svg
-                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+                className="w-3.5 h-3.5"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -459,54 +495,16 @@ const SubscriberDirectoryReport = ({
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                  d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
                 />
               </svg>
-              Refresh
+              Print
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            disabled={filteredRows.length === 0}
-            data-tooltip="Download filtered report with Total row as CSV"
-            className="ads-btn ads-btn-default text-xs flex items-center gap-1.5"
-          >
-            CSV
-          </button>
-          <button
-            type="button"
-            onClick={handleExportWord}
-            disabled={filteredRows.length === 0 || exportingWord}
-            data-tooltip="Download filtered report with Total row as Word (.docx)"
-            className="ads-btn ads-btn-default text-xs flex items-center gap-1.5"
-          >
-            {exportingWord ? "Exporting..." : "Word (.docx)"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowPrintPreview(true)}
-            disabled={filteredRows.length === 0}
-            data-tooltip="Open print preview with Total, Active, and Inactive footer row"
-            className="ads-btn ads-btn-primary text-xs flex items-center gap-1.5"
-          >
-            <svg
-              className="w-3.5 h-3.5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
-              />
-            </svg>
-            Print Report
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
+
+      <div className="p-3 sm:p-5 lg:p-6 pb-8 space-y-4 sm:space-y-5 min-w-0 max-w-full">
 
       {/* Filters Panel */}
       <div className="ads-panel">
@@ -710,10 +708,10 @@ const SubscriberDirectoryReport = ({
           }}
         >
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: "var(--ds-text-subtlest)" }}>
-            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+            <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: "var(--ads-lime)" }} />
             Active
           </div>
-          <div className="text-2xl font-bold mt-1 ads-tabular text-emerald-600 dark:text-emerald-400">
+          <div className="text-2xl font-bold mt-1 ads-tabular" style={{ color: "var(--ds-text-accent-green)" }}>
             {stats.activeCount}
           </div>
           <div className="text-[11px] mt-1 ads-tabular" style={{ color: "var(--ds-text-subtle)" }}>
@@ -738,10 +736,10 @@ const SubscriberDirectoryReport = ({
           }}
         >
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: "var(--ds-text-subtlest)" }}>
-            <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
+            <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: "var(--ads-amber)" }} />
             Inactive
           </div>
-          <div className="text-2xl font-bold mt-1 ads-tabular text-amber-600 dark:text-amber-400">
+          <div className="text-2xl font-bold mt-1 ads-tabular" style={{ color: "var(--ds-text-accent-orange)" }}>
             {stats.inactiveCount}
           </div>
           <div className="text-[11px] mt-1 ads-tabular" style={{ color: "var(--ds-text-subtle)" }}>
@@ -772,14 +770,15 @@ const SubscriberDirectoryReport = ({
             Total Balance
           </div>
           <div
-            className={`text-2xl font-bold mt-1 ads-tabular ${
-              stats.totalBalance > 0
-                ? "text-rose-600 dark:text-rose-400"
-                : stats.totalBalance < 0
-                ? "text-emerald-600 dark:text-emerald-400"
-                : ""
-            }`}
-            style={stats.totalBalance === 0 ? { color: "var(--ds-text)" } : undefined}
+            className="text-2xl font-bold mt-1 ads-tabular"
+            style={{
+              color:
+                stats.totalBalance > 0
+                  ? "var(--ds-text-accent-red)"
+                  : stats.totalBalance < 0
+                  ? "var(--ds-text-accent-green)"
+                  : "var(--ds-text)",
+            }}
           >
             {formatCurrency(stats.totalBalance)}
           </div>
@@ -819,27 +818,109 @@ const SubscriberDirectoryReport = ({
         </div>
 
         {loading ? (
-          <div className="p-10 text-center text-sm" style={{ color: "var(--ds-text-subtle)" }}>
-            Loading subscribers...
-          </div>
+          <AdsTableSkeleton rows={6} />
         ) : filteredRows.length === 0 ? (
-          <div className="p-10 text-center space-y-2">
-            <p className="text-sm font-medium" style={{ color: "var(--ds-text)" }}>
-              No subscribers match the selected filters
-            </p>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="ads-btn ads-btn-default text-xs"
-              >
-                Reset filters
-              </button>
-            )}
-          </div>
+          <AdsEmptyState
+            title="No subscribers match the selected filters"
+            description="Try clearing or adjusting your area, street, plan, or balance filters."
+            primaryAction={
+              hasActiveFilters ? (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="ads-btn ads-btn-default text-xs"
+                >
+                  Reset filters
+                </button>
+              ) : null
+            }
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="ads-table w-full">
+          <>
+            {/* Mobile Card List View (< md) */}
+            <div className="md:hidden p-3 space-y-2.5">
+              {filteredRows.map((sub) => (
+                <div
+                  key={sub.id ?? `${sub.code}-${sub.box_no}`}
+                  className={`ads-mobile-card ${!sub.connection_active ? "inactive" : ""}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-semibold" style={{ color: "var(--ds-text-subtle)" }}>
+                          {sub.code}
+                        </span>
+                        <span
+                          className={`ads-lozenge ${
+                            sub.billing_type_norm === "prepaid"
+                              ? "ads-lozenge-moved"
+                              : "ads-lozenge-inprogress"
+                          }`}
+                        >
+                          {sub.billing_type_label}
+                        </span>
+                        <span
+                          className={`ads-lozenge ${
+                            sub.connection_active
+                              ? "ads-lozenge-success"
+                              : "ads-lozenge-removed"
+                          }`}
+                        >
+                          {sub.connection_label}
+                        </span>
+                      </div>
+                      <div className="subscriber-name font-medium mt-1 truncate" style={{ color: "var(--ds-text)" }}>
+                        {sub.subscriber_name || "-"}
+                      </div>
+                      <div className="text-[11px] mt-0.5 truncate" style={{ color: "var(--ds-text-subtle)" }}>
+                        Box {sub.box_no || "-"} · {sub.area || "-"} · {sub.street || "-"}
+                      </div>
+                    </div>
+                    <div className="text-right flex-shrink-0 ads-tabular">
+                      <div className="text-xs font-semibold" style={{ color: "var(--ds-text)" }}>
+                        {formatCurrency(sub.subscription_amount)}
+                      </div>
+                      <div
+                        className="text-[11px] font-semibold mt-0.5"
+                        style={{
+                          color:
+                            sub.opening_balance > 0
+                              ? "var(--ds-text-accent-red)"
+                              : sub.opening_balance < 0
+                              ? "var(--ds-text-accent-green)"
+                              : "var(--ds-text-subtlest)",
+                        }}
+                      >
+                        Bal: {formatCurrency(sub.opening_balance)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              {/* Mobile Total Footer Summary Card */}
+              <div
+                className="p-3 rounded-md text-xs space-y-1 ads-tabular"
+                style={{
+                  backgroundColor: "var(--ds-surface-sunken)",
+                  border: "1px solid var(--ds-border-bold)",
+                  color: "var(--ds-text)",
+                }}
+              >
+                <div className="flex items-center justify-between font-bold">
+                  <span>TOTAL ({stats.total})</span>
+                  <span>Active: {stats.activeCount} · Inactive: {stats.inactiveCount}</span>
+                </div>
+                <div className="flex items-center justify-between" style={{ color: "var(--ds-text-subtle)" }}>
+                  <span>Subscription: {formatCurrency(stats.totalSubscription)}</span>
+                  <span>Balance: {formatCurrency(stats.totalBalance)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="ads-table w-full">
               <thead>
                 <tr>
                   {visibleColumns.map((col) => (
@@ -977,8 +1058,9 @@ const SubscriberDirectoryReport = ({
                   ))}
                 </tr>
               </tfoot>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
@@ -993,6 +1075,7 @@ const SubscriberDirectoryReport = ({
           onClose={() => setShowPrintPreview(false)}
         />
       )}
+      </div>
     </div>
   );
 };

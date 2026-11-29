@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import Icon from "../common/Icon";
+import pkg from "../../../package.json";
 
 const navigationItems = [
   {
@@ -203,6 +204,38 @@ const Sidebar = ({
           );
         })}
       </nav>
+
+      {/* App Version & Manual Update Check Footer (Desktop & Mobile) */}
+      {!sidebarCollapsed && (
+        <div
+          className="px-3 py-2.5 flex items-center justify-between gap-2 flex-shrink-0"
+          style={{ borderTop: "1px solid var(--ds-border)" }}
+        >
+          <span
+            className="text-[11px] font-medium ads-tabular"
+            style={{ color: "var(--ds-text-subtlest)" }}
+          >
+            v{pkg.version || "3.0.5"}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined" && window.innerWidth < 768) {
+                setSidebarCollapsed(true);
+              }
+              if (window.electronAPI?.updater?.checkForUpdates) {
+                window.electronAPI.updater.checkForUpdates(true);
+              } else {
+                window.dispatchEvent(new CustomEvent("cablesoft:check-mobile-update"));
+              }
+            }}
+            className="ads-btn ads-btn-subtle text-xs py-1 px-2"
+            style={{ color: "var(--ds-text-brand)" }}
+          >
+            Check for updates
+          </button>
+        </div>
+      )}
     </aside>
     </>
   );

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, Menu, nativeImage } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const {
@@ -54,18 +54,24 @@ function getBaminiFontBase64() {
 function createWindow() {
   Menu.setApplicationMenu(null);
 
+  const appIcon = nativeImage.createFromPath(getAppIconPath());
+
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     show: false,
     autoHideMenuBar: true,
-    icon: getAppIconPath(),
+    icon: appIcon.isEmpty() ? getAppIconPath() : appIcon,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
       preload: path.join(__dirname, "preload.js"),
     },
   });
+
+  if (!appIcon.isEmpty() && typeof mainWindow.setIcon === "function") {
+    mainWindow.setIcon(appIcon);
+  }
 
   mainWindow.setMenuBarVisibility(false);
 

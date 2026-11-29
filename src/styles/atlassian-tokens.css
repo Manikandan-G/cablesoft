@@ -83,6 +83,9 @@
   /* Elevation & Shadows — Light */
   --ds-shadow-raised: 0 1px 1px rgba(9, 30, 66, 0.12), 0 0 1px rgba(9, 30, 66, 0.18);
   --ds-shadow-overlay: 0 8px 12px rgba(9, 30, 66, 0.15), 0 0 1px rgba(9, 30, 66, 0.31);
+  --ds-blanket: rgba(9, 30, 66, 0.49);
+  --ds-skeleton: rgba(9, 30, 66, 0.08);
+  --ds-skeleton-subtle: rgba(9, 30, 66, 0.04);
 
   /* Spacing Scale */
   --ds-space-025: 0.125rem; /* 2px */
@@ -205,6 +208,9 @@
 
   --ds-shadow-raised: 0 1px 1px rgba(3, 4, 4, 0.5), 0 0 1px rgba(3, 4, 4, 0.5);
   --ds-shadow-overlay: 0 8px 12px rgba(3, 4, 4, 0.36), 0 0 1px rgba(3, 4, 4, 0.5);
+  --ds-blanket: rgba(16, 18, 20, 0.65);
+  --ds-skeleton: rgba(255, 255, 255, 0.08);
+  --ds-skeleton-subtle: rgba(255, 255, 255, 0.04);
 }
 
 /* ==========================================================================
@@ -944,6 +950,8 @@ body,
     top: calc(54px + env(safe-area-inset-top, 0px));
     bottom: 0;
     left: 0;
+    height: auto !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     z-index: 40;
     width: 256px !important;
     box-shadow: var(--ds-shadow-overlay);
@@ -1028,3 +1036,129 @@ body,
 }
 .dark .hover\:bg-gray-50:hover { background-color: var(--ds-background-neutral-subtle-hovered); }
 .dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--ds-border); }
+
+/* ==========================================================================
+   Strict ADS Focus Ring, Skeletons, Drawers, Empty States & Mobile Cards
+   ========================================================================== */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--ds-border-focused);
+  outline-offset: 2px;
+}
+
+@keyframes ads-skeleton-shimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 1; }
+  100% { opacity: 0.55; }
+}
+
+.ads-skeleton {
+  background-color: var(--ds-skeleton);
+  border-radius: var(--ds-border-radius-100);
+  animation: ads-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.ads-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px 24px;
+  gap: 10px;
+}
+
+.ads-drawer-blanket {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: var(--ds-blanket);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ads-drawer {
+  width: 100%;
+  max-width: 520px;
+  height: 100%;
+  background-color: var(--ds-surface);
+  border-left: 1px solid var(--ds-border);
+  box-shadow: var(--ds-shadow-overlay);
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.ads-mobile-card {
+  background-color: var(--ds-surface-raised);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-border-radius-200);
+  padding: 12px 14px;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.ads-mobile-card:active {
+  background-color: var(--ds-background-neutral-subtle-hovered);
+}
+
+.ads-mobile-card.inactive {
+  background-color: var(--ds-background-accent-orange-subtler);
+  box-shadow: inset 3px 0 0 var(--ads-amber);
+}
+
+.ads-bottom-nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 25;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  background-color: var(--ds-surface);
+  border-top: 1px solid var(--ds-border);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .ads-bottom-nav {
+    display: none !important;
+  }
+}
+
+.ads-bottom-nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ds-text-subtle);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  position: relative;
+}
+
+.ads-bottom-nav-item.active {
+  color: var(--ds-text-selected);
+  font-weight: 600;
+}
+
+.ads-bottom-nav-item.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background-color: var(--ds-background-brand-bold);
+}

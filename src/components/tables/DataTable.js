@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from "react";
 import PrintPreview from "../common/PrintPreview";
 import ColumnVisibilityDropdown from "../common/ColumnVisibilityDropdown";
+import { AdsTableSkeleton } from "../ads/AdsSkeleton";
+import AdsEmptyState from "../ads/AdsEmptyState";
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("en-IN");
 const currencyFormatters = new Map();
@@ -75,17 +77,22 @@ const DataTable = ({
       if (colType === "currency" || colType === "number") {
         aValue = parseFloat(aValue) || 0;
         bValue = parseFloat(bValue) || 0;
-      } else if (colType === "date") {
-        aValue = new Date(aValue);
-        bValue = new Date(bValue);
-      } else {
-        aValue = String(aValue || "").toLowerCase();
-        bValue = String(bValue || "").toLowerCase();
+        if (aValue < bValue) return sortDirection === "asc" ? -1 : 1;
+        if (aValue > bValue) return sortDirection === "asc" ? 1 : -1;
+        return 0;
       }
-
-      if (aValue < bValue) return sortDirection === "asc" ? -1 : 1;
-      if (aValue > bValue) return sortDirection === "asc" ? 1 : -1;
-      return 0;
+      if (colType === "date") {
+        aValue = new Date(aValue).getTime() || 0;
+        bValue = new Date(bValue).getTime() || 0;
+        if (aValue < bValue) return sortDirection === "asc" ? -1 : 1;
+        if (aValue > bValue) return sortDirection === "asc" ? 1 : -1;
+        return 0;
+      }
+      const cmp = String(aValue ?? "").localeCompare(String(bValue ?? ""), undefined, {
+        numeric: true,
+        sensitivity: "base",
+      });
+      return sortDirection === "asc" ? cmp : -cmp;
     });
   }, [data, columns, sortField, sortDirection]);
 
@@ -521,23 +528,9 @@ const DataTable = ({
     );
   };
 
-  // Loading state - Atlassian Style
+  // Loading state - Official ADS Skeleton
   if (loading) {
-    return (
-      <div className="ds-card" style={{ textAlign: 'center', padding: 'var(--ds-space-400)' }}>
-        <div className="animate-pulse" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--ds-space-150)' }}>
-          <div style={{ 
-            width: '20px', 
-            height: '20px', 
-            border: '2px solid var(--ds-border-accent-blue)', 
-            borderTop: '2px solid transparent', 
-            borderRadius: '50%',
-            animation: 'spin 1s linear infinite'
-          }}></div>
-          <div className="ds-heading-small ds-text">Loading...</div>
-        </div>
-      </div>
-    );
+    return <AdsTableSkeleton rows={6} />;
   }
 
   // Error state - Atlassian Style
@@ -761,17 +754,144 @@ const DataTable = ({
           </div>
         </div>
 
-        {/* Table with Sticky Header — Clean ADS Table */}
+        {/* Desktop Table (>= md) + Native Mobile Card List (< md) */}
         <div className="flex-1 overflow-auto" style={{ backgroundColor: "var(--ds-surface)" }}>
-          <table className="ads-table min-w-full">
+          {sortedData.length === 0 ? (
+            <AdsEmptyState
+              title={`No ${title.toLowerCase()} found`}
+              description="Try adjusting your filters or adding a new record."
+            />
+          ) : (
+            <>
+              {/* Mobile Card List View (< md) */}
+              <div className="md:hidden p-3 space-y-2.5">
+                {sortedData.map((item, index) => {
+                  const rowId = getRowId(item, index);
+                  const actualId = item[idField] || item.id;
+                  const displayField =
+                    columns.find((col) => col.key === "subscriber_name" || col.key === "title")?.key ||
+                    columns[0]?.key ||
+                    "id";
+                  const isInactive = item.connection_state === 0;
+                  return (
+                    <div
+                      key={rowId}
+                      className={`ads-mobile-card ${isInactive ? "inactive" : ""}`}
+                    >
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                        {visibleColumns.map((column) => {
+                          const isBamini = column.customFont === "Bamini";
+                          const isFullWidth =
+                            isBamini || column.key === "subscriber_name" || column.key === "title";
+                          return (
+                            <div
+                              key={column.key}
+                              className={isFullWidth ? "col-span-2" : "min-w-0"}
+                            >
+                              <div
+                                className="text-[10px] font-semibold uppercase tracking-wider"
+                                style={{ color: "var(--ds-text-subtlest)" }}
+                              >
+                                {column.title}
+                              </div>
+                              <div
+                                className={`text-xs truncate ${
+                                  isBamini ? "subscriber-name font-medium" : "font-medium"
+                                } ${
+                                  column.type === "currency" || column.type === "number"
+                                    ? "ads-tabular"
+                                    : ""
+                                }`}
+                                style={{ color: "var(--ds-text)" }}
+                              >
+                                {column.customRender
+                                  ? column.customRender(item, customData)
+                                  : formatCellValue(item[column.key], column)}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {showActions && (onEdit || onDelete || onCancel) && (
+                        <div
+                          className="mt-2.5 pt-2 flex items-center justify-end gap-1.5"
+                          style={{ borderTop: "1px solid var(--ds-border)" }}
+                        >
+                          {onEdit && (
+                            <button
+                              type="button"
+                              onClick={() => onEdit(item)}
+                              aria-label="Edit"
+                              data-tooltip="Edit"
+                              className="ads-btn ads-btn-subtle p-1.5"
+                              style={{ color: "var(--ds-text-brand)" }}
+                            >
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                              </svg>
+                            </button>
+                          )}
+                          {onCancel && item.status !== "cancelled" && !item.is_cancelled && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCancellingItem(actualId);
+                                setCancelReason("");
+                              }}
+                              aria-label="Cancel"
+                              data-tooltip="Cancel bill"
+                              className="ads-btn ads-btn-subtle p-1.5"
+                              style={{ color: "var(--ds-text-accent-orange)" }}
+                            >
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                              </svg>
+                            </button>
+                          )}
+                          {onDelete && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Are you sure you want to delete "${
+                                      item[displayField] || "this item"
+                                    }"?`
+                                  )
+                                ) {
+                                  onDelete(actualId);
+                                }
+                              }}
+                              aria-label="Delete"
+                              data-tooltip="Delete"
+                              className="ads-btn ads-btn-subtle p-1.5"
+                              style={{ color: "var(--ds-text-accent-red)" }}
+                            >
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Sticky-Header ADS Table (>= md) */}
+              <table className="ads-table min-w-full hidden md:table">
             <thead className="sticky top-0 z-10" style={{ backgroundColor: "var(--ds-surface-raised)" }}>
               <tr>
                 {enableSelection && (
                   <th
-                    className="w-10 text-center"
+                    className="w-12"
                     style={{
                       backgroundColor: "var(--ds-surface-raised)",
                       borderBottom: "2px solid var(--ds-border)",
+                      padding: "10px 16px",
+                      textAlign: "center",
                     }}
                   >
                     <input
@@ -784,40 +904,45 @@ const DataTable = ({
                     />
                   </th>
                 )}
-                {visibleColumns.map((column) => (
+                {visibleColumns.map((column) => {
+                  const isNumeric =
+                    column.type === "currency" || column.type === "number";
+                  return (
+                    <th
+                      key={column.key}
+                      className={`whitespace-nowrap ${
+                        column.sortable !== false ? "cursor-pointer select-none" : ""
+                      }`}
+                      style={{
+                        backgroundColor: "var(--ds-surface-raised)",
+                        borderBottom: "2px solid var(--ds-border)",
+                        padding: "10px 16px",
+                        textAlign: isNumeric ? "right" : "left",
+                        width: column.width,
+                      }}
+                      onClick={() =>
+                        column.sortable !== false && handleSort(column.key)
+                      }
+                    >
+                      <span
+                        className={`inline-flex items-center ${
+                          isNumeric ? "justify-end" : "justify-start"
+                        }`}
+                      >
+                        {column.title}
+                        {column.sortable !== false && getSortIcon(column.key)}
+                      </span>
+                    </th>
+                  );
+                })}
+                {showActions && (onEdit || onDelete || onCancel) && (
                   <th
-                    key={column.key}
-                    className={`whitespace-nowrap ${
-                      column.type === "currency" || column.type === "number"
-                        ? "text-right"
-                        : "text-left"
-                    } ${column.sortable !== false ? "cursor-pointer select-none" : ""}`}
+                    className="whitespace-nowrap"
                     style={{
                       backgroundColor: "var(--ds-surface-raised)",
                       borderBottom: "2px solid var(--ds-border)",
-                      width: column.width,
-                    }}
-                    onClick={() =>
-                      column.sortable !== false && handleSort(column.key)
-                    }
-                  >
-                    <span className="inline-flex items-center">
-                      {column.title}
-                      {column.sortable !== false && getSortIcon(column.key)}
-                    </span>
-                  </th>
-                ))}
-                {showActions && (onEdit || onDelete || onCancel) && (
-                  <th 
-                    className="text-left ds-surface-raised"
-                    style={{
-                      padding: 'var(--ds-space-150) var(--ds-space-200)',
-                      fontSize: 'var(--ds-font-size-075)',
-                      fontWeight: 'var(--ds-font-weight-semibold)',
-                      color: 'var(--ds-text-subtle)',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.5px',
-                      borderBottom: '1px solid var(--ds-border)'
+                      padding: "10px 16px",
+                      textAlign: "right",
                     }}
                   >
                     Actions
@@ -860,70 +985,78 @@ const DataTable = ({
                     }}
                   >
                     {enableSelection && (
-                      <td style={{ padding: 'var(--ds-space-150) var(--ds-space-200)' }}>
+                      <td style={{ padding: "10px 16px", textAlign: "center" }}>
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleSelectItem(rowId)}
                           className="ds-checkbox"
-                          style={{ borderRadius: 'var(--ds-border-radius-050)' }}
+                          style={{ borderRadius: "var(--ds-border-radius-050)" }}
                         />
                       </td>
                     )}
-                    {visibleColumns.map((column) => (
-                      <td
-                        key={column.key}
-                        className={`${
-                          column.wrap ? "" : "whitespace-nowrap"
-                        } ${
-                          column.type === "currency" || column.type === "number"
-                            ? "text-right"
-                            : "text-left"
-                        }`}
-                        style={{
-                          padding: 'var(--ds-space-150) var(--ds-space-200)',
-                          color: 'var(--ds-text)',
-                          fontSize: 'var(--ds-font-size-100)'
-                        }}
-                      >
-                        {renderCellContent(item, column)}
-                      </td>
-                    ))}
+                    {visibleColumns.map((column) => {
+                      const isNumeric =
+                        column.type === "currency" || column.type === "number";
+                      return (
+                        <td
+                          key={column.key}
+                          className={column.wrap ? "" : "whitespace-nowrap"}
+                          style={{
+                            padding: "10px 16px",
+                            textAlign: isNumeric ? "right" : "left",
+                            color: "var(--ds-text)",
+                            fontSize: "var(--ds-font-size-100)",
+                          }}
+                        >
+                          {renderCellContent(item, column)}
+                        </td>
+                      );
+                    })}
                     {showActions && (onEdit || onDelete || onCancel) && (
-                      <td 
-                        className="whitespace-nowrap text-right" 
+                      <td
+                        className="whitespace-nowrap"
                         style={{
-                          padding: 'var(--ds-space-150) var(--ds-space-200)',
-                          fontSize: 'var(--ds-font-size-075)',
-                          fontWeight: 'var(--ds-font-weight-medium)'
+                          padding: "10px 16px",
+                          textAlign: "right",
                         }}
                       >
                         <div className="flex" style={{ gap: 'var(--ds-space-100)', justifyContent: 'flex-end' }}>
                           {onEdit && (
                             <button
+                              type="button"
                               onClick={() => onEdit(item)}
-                              className="ds-button ds-button-link ds-text-accent-blue"
-                              style={{ padding: 'var(--ds-space-050) var(--ds-space-100)' }}
+                              aria-label="Edit"
+                              data-tooltip="Edit"
+                              className="ads-btn ads-btn-subtle p-1.5"
+                              style={{ color: "var(--ds-text-brand)" }}
                             >
-                              Edit
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                              </svg>
                             </button>
                           )}
                           {onCancel && (
                             <button
+                              type="button"
                               onClick={() => {
                                 const actualId = item[idField];
                                 setCancellingItem(actualId);
                                 setCancelReason("");
                               }}
-                              className="ds-button ds-button-link ds-text-accent-orange"
-                              style={{ padding: 'var(--ds-space-050) var(--ds-space-100)' }}
-                              title="Cancel bill (soft delete)"
+                              aria-label="Cancel bill"
+                              data-tooltip="Cancel bill (soft delete)"
+                              className="ads-btn ads-btn-subtle p-1.5"
+                              style={{ color: "var(--ds-text-accent-orange)" }}
                             >
-                              Cancel
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                              </svg>
                             </button>
                           )}
                           {onDelete && (
                             <button
+                              type="button"
                               onClick={() => {
                                 const displayField =
                                   columns.find(
@@ -941,10 +1074,14 @@ const DataTable = ({
                                   onDelete(actualId);
                                 }
                               }}
-                              className="ds-button ds-button-link ds-text-accent-red"
-                              style={{ padding: 'var(--ds-space-050) var(--ds-space-100)' }}
+                              aria-label="Delete"
+                              data-tooltip="Delete"
+                              className="ads-btn ads-btn-subtle p-1.5"
+                              style={{ color: "var(--ds-text-accent-red)" }}
                             >
-                              Delete
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
                             </button>
                           )}
                         </div>
@@ -953,8 +1090,10 @@ const DataTable = ({
                   </tr>
                 );
               })}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+            </>
+          )}
         </div>
       </div>
 

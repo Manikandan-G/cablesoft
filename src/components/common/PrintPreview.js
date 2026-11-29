@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { isMobileNative, saveOrShareText } from "../../utils/mobileShare";
+import { registerPlugin } from "@capacitor/core";
+import { isMobileNative } from "../../utils/mobileShare";
+
+const DirectDb = registerPlugin("DirectDb");
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("en-IN");
 const currencyFormatters = new Map();
@@ -102,7 +105,7 @@ const PrintPreview = ({
   // Preview UI state
   const [currentPage, setCurrentPage] = useState(1);
   const [previewZoom, setPreviewZoom] = useState(
-    () => (typeof window !== "undefined" && window.innerWidth < 768 ? 50 : 85)
+    () => (typeof window !== "undefined" && window.innerWidth < 768 ? 42 : 85)
   );
   const [mobileTab, setMobileTab] = useState("preview"); // preview | settings (used on < md)
   const [printing, setPrinting] = useState(false);
@@ -301,7 +304,7 @@ const PrintPreview = ({
     const css = `
       @font-face {
         font-family: 'Bamini';
-        src: url("/fonts/BAPC.TTF") format("truetype");
+        src: url("fonts/bamini.ttf") format("truetype"), url("/fonts/bamini.ttf") format("truetype");
         font-weight: normal;
         font-style: normal;
         font-display: swap;
@@ -541,15 +544,15 @@ const PrintPreview = ({
           });
         }
       } else if (isMobileNative()) {
-        // Android / iOS Capacitor: save formatted report and open native Share sheet (WhatsApp / Print / Drive)
-        const safeName = `${(title || "cablesoft_report")
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "_")
-          .replace(/^_|_$/g, "")}_${new Date().toISOString().split("T")[0]}.html`;
-        await saveOrShareText(html, safeName, "text/html;charset=utf-8", title);
+        // Android native PrintManager (supports both Save as PDF -> real .pdf and direct Wi-Fi/Cloud Printers)
+        await DirectDb.printHtml({
+          html,
+          jobName: title || "CableSoft Report",
+          landscape: layout === "landscape",
+        });
         setStatusMessage({
           type: "success",
-          text: `Report ready to share or print (${safeName})`,
+          text: "Opened Android Print / Save as PDF dialog",
         });
         onPrint?.();
       } else {
@@ -587,11 +590,14 @@ const PrintPreview = ({
     }
   };
 
-  // Compute live preview sheet dimensions (px at 96dpi scaled by previewZoom)
+  // Compute live preview sheet dimensions (true 96dpi A4/Letter dimensions, scaled cleanly by previewZoom)
   const paperSpec = PAPER_SIZES[paperSize] || PAPER_SIZES.A4;
   const sheetWidthMm = layout === "landscape" ? paperSpec.heightMm : paperSpec.widthMm;
   const sheetHeightMm = layout === "landscape" ? paperSpec.widthMm : paperSpec.heightMm;
-  const mmToPx = (mm) => (mm / 25.4) * 96 * (previewZoom / 100);
+  const mmToPxBase = (mm) => (mm / 25.4) * 96;
+  const baseSheetWidthPx = mmToPxBase(sheetWidthMm);
+  const baseSheetHeightPx = mmToPxBase(sheetHeightMm);
+  const zoomScale = previewZoom / 100;
 
   if (totalPages === 0 || items.length === 0) {
     return (
@@ -618,13 +624,13 @@ const PrintPreview = ({
   const isSavePdf = destination === "save-as-pdf";
   const isMobileApp = isMobileNative();
   const primaryActionLabel = printing
-    ? isMobileApp
-      ? "Preparing..."
-      : isSavePdf
-      ? "Saving PDF..."
+    ? isSavePdf
+      ? "Preparing PDF..."
       : "Printing..."
     : isMobileApp
-    ? "Share / Print"
+    ? isSavePdf
+      ? "Save PDF"
+      : "Print"
     : isSavePdf
     ? "Save PDF"
     : "Print";
@@ -640,7 +646,7 @@ const PrintPreview = ({
       }}
     >
       <div
-        className="w-full max-w-[1280px] h-[94dvh] md:h-[92vh] rounded-xl overflow-hidden flex flex-col md:flex-row"
+        className="w-full max-w-[min(1280px,calc(100vw-16px))] sm:max-w-[min(1280px,calc(100vw-32px))] h-[94dvh] md:h-[92vh] rounded-xl overflow-hidden flex flex-col md:flex-row"
         style={{
           backgroundColor: "var(--ds-surface)",
           border: "1px solid var(--ds-border)",
@@ -742,33 +748,33 @@ const PrintPreview = ({
             </div>
 
             {/* Page Navigation */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage <= 1}
-                className="px-2 py-1 rounded text-xs disabled:opacity-40 hover:bg-white/10"
+                className="px-1.5 sm:px-2 py-1 rounded text-xs disabled:opacity-40 hover:bg-white/10"
               >
-                ‹ Prev
+                ‹ <span className="hidden sm:inline">Prev</span>
               </button>
-              <span className="px-2.5 py-1 rounded text-xs ads-tabular" style={{ backgroundColor: "rgba(255,255,255,0.1)" }}>
-                Page {currentPage} / {totalPages}
+              <span className="px-2 py-1 rounded text-xs ads-tabular whitespace-nowrap" style={{ backgroundColor: "rgba(255,255,255,0.1)" }}>
+                {currentPage} / {totalPages}
               </span>
               <button
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage >= totalPages}
-                className="px-2 py-1 rounded text-xs disabled:opacity-40 hover:bg-white/10"
+                className="px-1.5 sm:px-2 py-1 rounded text-xs disabled:opacity-40 hover:bg-white/10"
               >
-                Next ›
+                <span className="hidden sm:inline">Next</span> ›
               </button>
             </div>
 
             {/* Zoom Controls */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
               <button
                 type="button"
-                onClick={() => setPreviewZoom((z) => Math.max(50, z - 10))}
+                onClick={() => setPreviewZoom((z) => Math.max(30, z - 10))}
                 className="w-6 h-6 rounded flex items-center justify-center hover:bg-white/10 text-sm"
                 title="Zoom out"
               >
@@ -776,8 +782,12 @@ const PrintPreview = ({
               </button>
               <button
                 type="button"
-                onClick={() => setPreviewZoom(85)}
-                className="px-2 py-0.5 rounded text-xs ads-tabular hover:bg-white/10"
+                onClick={() =>
+                  setPreviewZoom(
+                    typeof window !== "undefined" && window.innerWidth < 768 ? 42 : 85
+                  )
+                }
+                className="px-1.5 py-0.5 rounded text-xs ads-tabular hover:bg-white/10"
                 title="Reset zoom"
               >
                 {previewZoom}%
@@ -793,20 +803,33 @@ const PrintPreview = ({
             </div>
           </div>
 
-          {/* Scrollable Paper Sheet Area */}
-          <div className="flex-1 overflow-auto p-6 flex justify-center items-start">
+          {/* Scrollable Paper Sheet Area — proportionally scaled true A4/Letter canvas */}
+          <div className="flex-1 overflow-auto p-3 sm:p-6">
             <div
-              className="bg-white text-gray-900 shadow-2xl transition-all duration-150 relative flex flex-col"
+              className="mx-auto relative"
               style={{
-                width: `${mmToPx(sheetWidthMm)}px`,
-                minHeight: `${mmToPx(sheetHeightMm)}px`,
-                padding: `${mmToPx(activeMargins.top)}px ${mmToPx(activeMargins.right)}px ${mmToPx(
-                  activeMargins.bottom
-                )}px ${mmToPx(activeMargins.left)}px`,
-                filter: colorMode === "bw" ? "grayscale(100%)" : "none",
-                opacity: isPageIncluded ? 1 : 0.45,
+                width: `${Math.round(baseSheetWidthPx * zoomScale)}px`,
+                minHeight: `${Math.round(baseSheetHeightPx * zoomScale)}px`,
               }}
             >
+              <div
+                className="shadow-2xl relative flex flex-col"
+                style={{
+                  backgroundColor: "#FFFFFF",
+                  color: "#172B4D",
+                  width: `${baseSheetWidthPx}px`,
+                  minHeight: `${baseSheetHeightPx}px`,
+                  padding: `${mmToPxBase(activeMargins.top)}px ${mmToPxBase(
+                    activeMargins.right
+                  )}px ${mmToPxBase(activeMargins.bottom)}px ${mmToPxBase(
+                    activeMargins.left
+                  )}px`,
+                  transform: `scale(${zoomScale})`,
+                  transformOrigin: "top left",
+                  filter: colorMode === "bw" ? "grayscale(100%)" : "none",
+                  opacity: isPageIncluded ? 1 : 0.45,
+                }}
+              >
               {!isPageIncluded && (
                 <div className="absolute top-3 right-3 px-2.5 py-1 rounded text-[11px] font-bold uppercase bg-red-600 text-white">
                   Excluded by page range
@@ -822,15 +845,18 @@ const PrintPreview = ({
               >
                 {/* Live Header */}
                 {showHeadersFooters && (
-                  <div className="flex justify-between items-end pb-2.5 mb-3 border-b-2 border-gray-800">
+                  <div
+                    className="flex justify-between items-end pb-2.5 mb-3"
+                    style={{ borderBottom: "2px solid #172B4D" }}
+                  >
                     <div>
-                      <div className="text-base font-bold text-gray-900">{title}</div>
-                      <div className="text-[10px] text-gray-600">
+                      <div className="text-base font-bold" style={{ color: "#172B4D" }}>{title}</div>
+                      <div className="text-[10px]" style={{ color: "#44546F" }}>
                         Items {(currentPage - 1) * rowsPerPage + 1}–
                         {Math.min(currentPage * rowsPerPage, items.length)} of {items.length}
                       </div>
                     </div>
-                    <div className="text-[10px] text-gray-600 text-right">
+                    <div className="text-[10px] text-right" style={{ color: "#44546F" }}>
                       <div>{new Date().toLocaleDateString()}</div>
                       <div>
                         Page {currentPage} of {totalPages}
@@ -846,11 +872,13 @@ const PrintPreview = ({
                       {columns.map((column) => (
                         <th
                           key={column.key}
-                          className={`border border-gray-500 px-2 py-1.5 font-bold uppercase text-[9px] text-gray-900 ${
+                          className={`px-2 py-1.5 font-bold uppercase text-[9px] ${
                             column.type === "currency" || column.type === "number" ? "text-right" : "text-left"
                           }`}
                           style={{
                             backgroundColor: backgroundGraphics ? "#F1F2F4" : "#FFFFFF",
+                            color: "#172B4D",
+                            border: "1px solid #8590A2",
                             width: column.printWidth || "auto",
                           }}
                         >
@@ -870,10 +898,12 @@ const PrintPreview = ({
                         {columns.map((column) => (
                           <td
                             key={column.key}
-                            className={`border border-gray-300 px-2 py-1 text-gray-900 ${
+                            className={`px-2 py-1 ${
                               column.type === "currency" || column.type === "number" ? "text-right ads-tabular" : ""
                             }`}
                             style={{
+                              color: "#172B4D",
+                              border: "1px solid #C1C7D0",
                               fontFamily: column.customFont
                                 ? `'${column.customFont}', Arial, sans-serif`
                                 : undefined,
@@ -904,11 +934,16 @@ const PrintPreview = ({
                           return (
                             <td
                               key={column.key}
-                              className={`border border-gray-400 border-t-2 border-t-gray-800 px-2 py-1.5 font-bold text-gray-900 ${
+                              className={`px-2 py-1.5 font-bold ${
                                 column.type === "currency" || column.type === "number"
                                   ? "text-right ads-tabular"
                                   : ""
                               }`}
+                              style={{
+                                color: "#172B4D",
+                                border: "1px solid #8590A2",
+                                borderTop: "2px solid #172B4D",
+                              }}
                             >
                               {cellVal}
                             </td>
@@ -924,10 +959,14 @@ const PrintPreview = ({
                   (Object.keys(summaryData).length > 0 ||
                     (Array.isArray(customSummary) && customSummary.length > 0)) && (
                     <div
-                      className="mt-3 p-2.5 border border-gray-300 rounded text-[10px] text-gray-900"
-                      style={{ backgroundColor: backgroundGraphics ? "#F7F8F9" : "#FFFFFF" }}
+                      className="mt-3 p-2.5 rounded text-[10px]"
+                      style={{
+                        backgroundColor: backgroundGraphics ? "#F7F8F9" : "#FFFFFF",
+                        color: "#172B4D",
+                        border: "1px solid #C1C7D0",
+                      }}
                     >
-                      <div className="font-bold mb-1">Summary</div>
+                      <div className="font-bold mb-1" style={{ color: "#172B4D" }}>Summary</div>
                       <div className="grid grid-cols-2 gap-1.5">
                         {[
                           ...Object.values(summaryData),
@@ -943,13 +982,20 @@ const PrintPreview = ({
 
                 {/* Live Footer */}
                 {showHeadersFooters && (
-                  <div className="mt-4 pt-2 border-t border-gray-300 flex justify-between text-[9px] text-gray-500">
+                  <div
+                    className="mt-4 pt-2 flex justify-between text-[9px]"
+                    style={{
+                      borderTop: "1px solid #C1C7D0",
+                      color: "#626F86",
+                    }}
+                  >
                     <span>CableSoft — Cable TV Subscription Management System</span>
                     <span>
                       Page {currentPage} of {totalPages}
                     </span>
                   </div>
                 )}
+              </div>
               </div>
             </div>
           </div>

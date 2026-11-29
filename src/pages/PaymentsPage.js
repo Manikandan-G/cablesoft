@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import PaymentForm from "../components/forms/PaymentForm";
 import PaymentHistoryTable from "../components/tables/PaymentHistoryTable";
-import { PaymentsEmblem } from "../components/common/PageArtwork";
+import AdsPageHeader from "../components/ads/AdsPageHeader";
 
 const PaymentsPage = () => {
   const [subscriberCode, setSubscriberCode] = useState("");
@@ -43,36 +43,19 @@ const PaymentsPage = () => {
 
   return (
     <div className="ads-page" style={{ backgroundColor: "var(--ds-surface)" }}>
-      {/* Modern Colorful ADS Header */}
-      <header
-        className="px-6 py-4 flex flex-wrap items-center justify-between gap-4 flex-shrink-0"
-        style={{
-          background: "var(--ads-rovo-gradient)",
-          borderBottom: "1px solid var(--ds-border)",
-        }}
-      >
-        <div className="flex items-center gap-3.5">
-          <PaymentsEmblem size={44} />
-          <div>
-            <h1 className="text-xl font-bold tracking-tight" style={{ color: "var(--ds-text)" }}>
-              Payment Processing
-            </h1>
-            <p className="text-xs mt-0.5" style={{ color: "var(--ds-text-subtle)" }}>
-              Record subscriber payments and inspect receipt history
-            </p>
-          </div>
-        </div>
-
-        {subscriberCode && (
-          <div
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular"
-            style={{ backgroundColor: "var(--ds-surface)", border: "1px solid var(--ds-border)" }}
-          >
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--ads-blue)" }} />
-            <span>Subscriber #{subscriberCode}</span>
-          </div>
-        )}
-      </header>
+      {/* Official ADS Page Header */}
+      <AdsPageHeader
+        breadcrumbs={[{ label: "Payments" }, { label: "Processing & Receipts" }]}
+        title="Payment Processing"
+        subtitle="Record subscriber payments and inspect receipt history"
+        actions={
+          subscriberCode ? (
+            <span className="ads-lozenge ads-lozenge-info ads-tabular">
+              Subscriber #{subscriberCode}
+            </span>
+          ) : null
+        }
+      />
 
       {/* Status Banners */}
       {success && (
@@ -94,7 +77,7 @@ const PaymentsPage = () => {
       )}
 
       {/* Main Split Workspace */}
-      <main className="flex-1 overflow-y-auto xl:overflow-hidden p-4 sm:p-5 lg:p-6">
+      <main className="flex-1 overflow-y-auto xl:overflow-hidden p-3 sm:p-5 lg:p-6 pb-8">
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 lg:gap-5 xl:h-full">
           <section className="ads-panel xl:col-span-5">
             <div className="ads-panel-header">

@@ -2,23 +2,17 @@ import React, { useState, useEffect, useMemo } from "react";
 import SubscriberForm from "../components/forms/SubscriberForm";
 import DataTable from "../components/tables/DataTable";
 import BillStatusBadge from "../components/common/BillStatusBadge";
-import { SubscribersEmblem } from "../components/common/PageArtwork";
+import AdsPageHeader from "../components/ads/AdsPageHeader";
+import AdsDrawer from "../components/ads/AdsDrawer";
 import { getBulkSubscriberBillStatus } from "../utils/billStatusUtils";
 
 const subscriberColumns = [
   {
-    key: "street_id",
-    title: "STREET ID",
-    type: "number",
+    key: "code",
+    title: "CODE",
+    type: "text",
     defaultSortDirection: "asc",
-    width: "100px",
-  },
-  {
-    key: "connection_id",
-    title: "CONNECTION ID", 
-    type: "number",
-    defaultSortDirection: "asc",
-    width: "120px",
+    width: "90px",
   },
   {
     key: "subscriber_name",
@@ -117,6 +111,14 @@ const SubscribersPage = ({
   const [billStatuses, setBillStatuses] = useState(new Map());
   const [billingTypeFilter, setBillingTypeFilter] = useState("all"); // all | postpaid | prepaid
   const [connectionFilter, setConnectionFilter] = useState("all"); // all | active | inactive
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Open the slide-over ADS Drawer automatically when an item is selected for editing
+  useEffect(() => {
+    if (editingItem) {
+      setDrawerOpen(true);
+    }
+  }, [editingItem]);
 
   // Clear scroll item when submenu changes
   useEffect(() => {
@@ -160,6 +162,10 @@ const SubscribersPage = ({
       if (billingTypeFilter !== "all" && itemType !== billingTypeFilter) {
         continue;
       }
+      const enriched = {
+        ...item,
+        code: `${item.street_id ?? ""}-${item.connection_id ?? ""}`,
+      };
       if (item.account_state === 1) {
         if (item.connection_state === 1) active++;
         else if (item.connection_state === 0) inactive++;
@@ -167,14 +173,14 @@ const SubscribersPage = ({
         if (currentSubmenu !== "deactivated") {
           if (connectionFilter === "active" && item.connection_state !== 1) continue;
           if (connectionFilter === "inactive" && item.connection_state !== 0) continue;
-          filtered.push(item);
+          filtered.push(enriched);
         }
       } else if (item.account_state === 0 && currentSubmenu === "deactivated") {
         if (connectionFilter === "active" && item.connection_state !== 1) continue;
         if (connectionFilter === "inactive" && item.connection_state !== 0) continue;
-        filtered.push(item);
+        filtered.push(enriched);
       } else if (currentSubmenu !== "add" && currentSubmenu !== "edit" && currentSubmenu !== "deactivated") {
-        filtered.push(item);
+        filtered.push(enriched);
       }
     }
     return { filteredData: filtered, activeConnections: active, inactiveConnections: inactive };
@@ -213,6 +219,7 @@ const SubscribersPage = ({
       const result = await onFormSubmit(itemData);
       if (result && result.success) {
         setSuccess(editingItem ? "Subscriber updated successfully" : "Subscriber added successfully");
+        setDrawerOpen(false);
         if (result.data) {
           setScrollToItem({
             account_id: result.data.account_id,
@@ -225,6 +232,18 @@ const SubscribersPage = ({
       console.error("Form submission error:", error);
       throw error;
     }
+  };
+
+  const handleCloseDrawer = () => {
+    setDrawerOpen(false);
+    if (editingItem && setEditingItem) {
+      setEditingItem(null);
+    }
+  };
+
+  const handleOpenAddDrawer = () => {
+    if (setEditingItem) setEditingItem(null);
+    setDrawerOpen(true);
   };
 
   const handleSubscriberFound = (subscriber) => {
@@ -248,149 +267,149 @@ const SubscribersPage = ({
 
   return (
     <div className="ads-page" style={{ backgroundColor: "var(--ds-surface)" }}>
-      {/* Modern Colorful ADS Header */}
-      <header
-        className="px-3.5 sm:px-6 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4 flex-shrink-0"
-        style={{
-          background: "var(--ads-rovo-gradient)",
-          borderBottom: "1px solid var(--ds-border)",
-        }}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex-shrink-0">
-            <SubscribersEmblem size={40} />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight truncate" style={{ color: "var(--ds-text)" }}>
-              {pageInfo.title}
-            </h1>
-            <p className="text-xs mt-0.5 line-clamp-2" style={{ color: "var(--ds-text-subtle)" }}>
-              {pageInfo.description}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <div
-            className="inline-flex items-center p-1 rounded-full"
-            style={{
-              backgroundColor: "var(--ds-surface)",
-              border: "1px solid var(--ds-border)",
-            }}
-          >
-            {[
-              { id: "all", label: "All", tooltip: "Show both Postpaid and Prepaid subscribers" },
-              { id: "postpaid", label: "Postpaid", tooltip: "Show Postpaid subscribers (30-day due + 7-day grace)" },
-              { id: "prepaid", label: "Prepaid", tooltip: "Show Prepaid subscribers (pay upfront, 0-day grace)" },
-            ].map((tab) => {
-              const active = billingTypeFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  data-tooltip={tab.tooltip}
-                  onClick={() => setBillingTypeFilter(tab.id)}
-                  className="px-3 py-1 rounded-full text-xs font-semibold transition-colors"
-                  style={{
-                    backgroundColor: active
-                      ? "var(--ds-background-brand-bold)"
-                      : "transparent",
-                    color: active
-                      ? "var(--ds-text-inverse)"
-                      : "var(--ds-text-subtle)",
-                  }}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
+      {/* Official ADS Page Header with Breadcrumbs, Actions & Filter Bar */}
+      <AdsPageHeader
+        breadcrumbs={[
+          { label: "Subscribers" },
+          { label: pageInfo.title },
+        ]}
+        title={pageInfo.title}
+        subtitle={pageInfo.description}
+        actions={
           <button
             type="button"
-            onClick={() =>
-              setConnectionFilter((prev) => (prev === "active" ? "all" : "active"))
-            }
-            data-tooltip={
-              connectionFilter === "active"
-                ? "Showing Active connections only — click to show all"
-                : "Click to filter Active connections only"
-            }
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular transition-all cursor-pointer"
-            style={{
-              backgroundColor:
-                connectionFilter === "active"
-                  ? "var(--ds-background-accent-green-subtler)"
-                  : "var(--ds-surface)",
-              color:
-                connectionFilter === "active"
-                  ? "var(--ds-text-accent-green)"
-                  : "var(--ds-text)",
-              border:
-                connectionFilter === "active"
-                  ? "1.5px solid var(--ds-border-accent-green)"
-                  : "1px solid var(--ds-border)",
-            }}
+            onClick={handleOpenAddDrawer}
+            className="ads-btn ads-btn-primary text-xs flex items-center gap-1.5"
           >
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--ads-lime)" }} />
-            <span>{activeConnections} Active</span>
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>{currentSubmenu === "deactivated" ? "Manage Account" : "New Subscriber"}</span>
           </button>
+        }
+        bottomBar={
+          <div className="flex items-center gap-2 flex-wrap">
+            <div
+              className="inline-flex items-center p-0.5 rounded-md"
+              style={{
+                backgroundColor: "var(--ds-surface-sunken)",
+                border: "1px solid var(--ds-border)",
+              }}
+            >
+              {[
+                { id: "all", label: "All", tooltip: "Show both Postpaid and Prepaid subscribers" },
+                { id: "postpaid", label: "Postpaid", tooltip: "Show Postpaid subscribers (30-day due + 7-day grace)" },
+                { id: "prepaid", label: "Prepaid", tooltip: "Show Prepaid subscribers (pay upfront, 0-day grace)" },
+              ].map((tab) => {
+                const active = billingTypeFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    data-tooltip={tab.tooltip}
+                    onClick={() => setBillingTypeFilter(tab.id)}
+                    className="px-2.5 py-1 rounded text-xs font-semibold transition-colors"
+                    style={{
+                      backgroundColor: active
+                        ? "var(--ds-background-brand-bold)"
+                        : "transparent",
+                      color: active
+                        ? "var(--ds-text-inverse)"
+                        : "var(--ds-text-subtle)",
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              setConnectionFilter((prev) => (prev === "inactive" ? "all" : "inactive"))
-            }
-            data-tooltip={
-              connectionFilter === "inactive"
-                ? "Showing Inactive connections only — click to show all"
-                : "Click to filter Inactive (disconnected) connections only"
-            }
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular transition-all cursor-pointer"
-            style={{
-              backgroundColor:
-                connectionFilter === "inactive"
-                  ? "var(--ds-background-accent-orange-subtler)"
-                  : "var(--ds-surface)",
-              color:
-                connectionFilter === "inactive"
-                  ? "var(--ds-text-accent-orange)"
-                  : "var(--ds-text)",
-              border:
-                connectionFilter === "inactive"
-                  ? "1.5px solid var(--ds-border-accent-orange)"
-                  : "1px solid var(--ds-border)",
-            }}
-          >
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--ads-amber)" }} />
-            <span>{inactiveConnections} Inactive</span>
-          </button>
+            <button
+              type="button"
+              onClick={() =>
+                setConnectionFilter((prev) => (prev === "active" ? "all" : "active"))
+              }
+              data-tooltip={
+                connectionFilter === "active"
+                  ? "Showing Active connections only — click to show all"
+                  : "Click to filter Active connections only"
+              }
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold ads-tabular transition-all cursor-pointer"
+              style={{
+                backgroundColor:
+                  connectionFilter === "active"
+                    ? "var(--ds-background-accent-green-subtler)"
+                    : "var(--ds-surface-sunken)",
+                color:
+                  connectionFilter === "active"
+                    ? "var(--ds-text-accent-green)"
+                    : "var(--ds-text)",
+                border:
+                  connectionFilter === "active"
+                    ? "1px solid var(--ds-border-accent-green)"
+                    : "1px solid var(--ds-border)",
+              }}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--ads-lime)" }} />
+              <span>{activeConnections} Active</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setConnectionFilter("all")}
-            data-tooltip="Click to show all connections (clears Active/Inactive filter)"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ads-tabular transition-all cursor-pointer"
-            style={{
-              backgroundColor:
-                connectionFilter === "all"
-                  ? "var(--ds-background-selected)"
-                  : "var(--ds-surface)",
-              color:
-                connectionFilter === "all"
-                  ? "var(--ds-text-selected)"
-                  : "var(--ds-text)",
-              border:
-                connectionFilter === "all"
-                  ? "1.5px solid var(--ds-border-accent-blue)"
-                  : "1px solid var(--ds-border)",
-            }}
-          >
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--ads-blue)" }} />
-            <span>{filteredData?.length || 0} Shown</span>
-          </button>
-        </div>
-      </header>
+            <button
+              type="button"
+              onClick={() =>
+                setConnectionFilter((prev) => (prev === "inactive" ? "all" : "inactive"))
+              }
+              data-tooltip={
+                connectionFilter === "inactive"
+                  ? "Showing Inactive connections only — click to show all"
+                  : "Click to filter Inactive (disconnected) connections only"
+              }
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold ads-tabular transition-all cursor-pointer"
+              style={{
+                backgroundColor:
+                  connectionFilter === "inactive"
+                    ? "var(--ds-background-accent-orange-subtler)"
+                    : "var(--ds-surface-sunken)",
+                color:
+                  connectionFilter === "inactive"
+                    ? "var(--ds-text-accent-orange)"
+                    : "var(--ds-text)",
+                border:
+                  connectionFilter === "inactive"
+                    ? "1px solid var(--ds-border-accent-orange)"
+                    : "1px solid var(--ds-border)",
+              }}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--ads-amber)" }} />
+              <span>{inactiveConnections} Inactive</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setConnectionFilter("all")}
+              data-tooltip="Click to show all connections (clears Active/Inactive filter)"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold ads-tabular transition-all cursor-pointer"
+              style={{
+                backgroundColor:
+                  connectionFilter === "all"
+                    ? "var(--ds-background-selected)"
+                    : "var(--ds-surface-sunken)",
+                color:
+                  connectionFilter === "all"
+                    ? "var(--ds-text-selected)"
+                    : "var(--ds-text)",
+                border:
+                  connectionFilter === "all"
+                    ? "1px solid var(--ds-border-accent-blue)"
+                    : "1px solid var(--ds-border)",
+              }}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--ads-blue)" }} />
+              <span>{filteredData?.length || 0} Shown</span>
+            </button>
+          </div>
+        }
+      />
 
       {/* Status Messages */}
       {success && (
@@ -411,99 +430,96 @@ const SubscribersPage = ({
         </div>
       )}
 
-      {/* Main Split Workspace — stacks cleanly below xl (1280px), side-by-side on wide screens */}
-      <main className="flex-1 overflow-y-auto xl:overflow-hidden p-3 sm:p-5 lg:p-6 pb-8">
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 lg:gap-5 xl:h-full">
-          {/* Subscriber Form Panel */}
-          <section className="ads-panel xl:col-span-5">
-            <div className="ads-panel-header">
-              <div>
-                <h2 className="ads-panel-title">
-                  {currentSubmenu === "add"
-                    ? "New Subscriber"
-                    : currentSubmenu === "edit"
-                    ? "Edit Subscriber"
-                    : "Subscriber Details"}
-                </h2>
-                <p className="ads-panel-subtitle">
-                  {currentSubmenu === "add"
-                    ? "Enter account details to register a subscriber"
-                    : currentSubmenu === "edit"
-                    ? "Search or select a row to modify details"
-                    : "Manage account and connection state"}
-                </p>
-              </div>
-              <span className="ads-lozenge ads-lozenge-info">
-                {currentSubmenu === "add" ? "Create" : currentSubmenu === "edit" ? "Edit" : "Archive"}
-              </span>
+      {/* Full-Width ADS Directory Workspace */}
+      <main className="flex-1 overflow-hidden p-3 sm:p-5 lg:p-6">
+        <section className="ads-panel h-full">
+          <div className="ads-panel-header">
+            <div>
+              <h2 className="ads-panel-title">Subscriber Directory</h2>
+              <p className="ads-panel-subtitle">
+                {currentSubmenu === "deactivated"
+                  ? "Deactivated subscriber accounts"
+                  : "Active subscriber accounts"}
+              </p>
             </div>
-            <div className="p-3.5 sm:p-5 overflow-y-auto flex-1">
-              <SubscriberForm
-                onSubmit={handleFormSubmit}
-                editingItem={editingItem}
-                setEditingItem={setEditingItem}
+            <span className="ads-lozenge ads-lozenge-neutral ads-tabular">
+              {filteredData?.length || 0} records
+            </span>
+          </div>
+          <div className="flex-1 overflow-hidden">
+            <div className="h-full">
+              <DataTable
+                data={filteredData}
+                columns={subscriberColumns}
+                title="Subscribers"
+                embedded
+                onEdit={(item) => {
+                  onEdit?.(item);
+                  setDrawerOpen(true);
+                }}
+                onDelete={currentSubmenu === "edit" ? onDelete : null}
+                onRefresh={onRefresh}
                 loading={loading}
                 error={error}
-                currentSubmenu={currentSubmenu}
-                areas={areas}
-                streets={streets}
-                existingSubscribers={data}
-                onSubscriberFound={handleSubscriberFound}
-                onActivateConnection={onActivateConnection}
-                onDeactivateConnection={onDeactivateConnection}
-                onActivateAccount={onActivateAccount}
-                onDeactivateAccount={onDeactivateAccount}
+                exportFileName="subscribers_data"
+                idField="account_id"
+                scrollToItem={scrollToItem}
+                showActions={true}
+                customData={billStatuses}
+                getRowStyle={(item) =>
+                  item.connection_state === 0
+                    ? {
+                        backgroundColor:
+                          "var(--ds-background-accent-orange-subtler)",
+                        boxShadow: "inset 3px 0 0 var(--ads-amber)",
+                      }
+                    : null
+                }
               />
             </div>
-          </section>
-
-          {/* Subscriber Directory Panel */}
-          <section className="ads-panel xl:col-span-7 min-h-[460px] xl:min-h-0">
-            <div className="ads-panel-header">
-              <div>
-                <h2 className="ads-panel-title">Subscriber Directory</h2>
-                <p className="ads-panel-subtitle">
-                  {currentSubmenu === "deactivated"
-                    ? "Deactivated subscriber accounts"
-                    : "Active subscriber accounts"}
-                </p>
-              </div>
-              <span className="ads-lozenge ads-lozenge-neutral ads-tabular">
-                {filteredData?.length || 0} records
-              </span>
-            </div>
-            <div className="flex-1 overflow-hidden">
-              <div className="h-full">
-                <DataTable
-                  data={filteredData}
-                  columns={subscriberColumns}
-                  title="Subscribers"
-                  embedded
-                  onEdit={currentSubmenu === "edit" ? onEdit : null}
-                  onDelete={currentSubmenu === "edit" ? onDelete : null}
-                  onRefresh={onRefresh}
-                  loading={loading}
-                  error={error}
-                  exportFileName="subscribers_data"
-                  idField="account_id"
-                  scrollToItem={scrollToItem}
-                  showActions={currentSubmenu !== "add"}
-                  customData={billStatuses}
-                  getRowStyle={(item) =>
-                    item.connection_state === 0
-                      ? {
-                          backgroundColor:
-                            "var(--ds-background-accent-orange-subtler)",
-                          boxShadow: "inset 3px 0 0 var(--ads-amber)",
-                        }
-                      : null
-                  }
-                />
-              </div>
-            </div>
-          </section>
-        </div>
+          </div>
+        </section>
       </main>
+
+      {/* Official ADS Right Slide-Over Drawer for Add / Edit Subscriber */}
+      <AdsDrawer
+        isOpen={drawerOpen}
+        onClose={handleCloseDrawer}
+        title={
+          editingItem
+            ? "Edit Subscriber"
+            : currentSubmenu === "deactivated"
+            ? "Manage Deactivated Account"
+            : "New Subscriber"
+        }
+        subtitle={
+          editingItem
+            ? `Updating ${editingItem.street_id}-${editingItem.connection_id}`
+            : "Enter account details to register or manage a subscriber"
+        }
+        badge={
+          <span className="ads-lozenge ads-lozenge-info">
+            {editingItem ? "Edit" : currentSubmenu === "deactivated" ? "Archive" : "Create"}
+          </span>
+        }
+      >
+        <SubscriberForm
+          onSubmit={handleFormSubmit}
+          editingItem={editingItem}
+          setEditingItem={setEditingItem}
+          loading={loading}
+          error={error}
+          currentSubmenu={editingItem ? "edit" : currentSubmenu}
+          areas={areas}
+          streets={streets}
+          existingSubscribers={data}
+          onSubscriberFound={handleSubscriberFound}
+          onActivateConnection={onActivateConnection}
+          onDeactivateConnection={onDeactivateConnection}
+          onActivateAccount={onActivateAccount}
+          onDeactivateAccount={onDeactivateAccount}
+        />
+      </AdsDrawer>
     </div>
   );
 };

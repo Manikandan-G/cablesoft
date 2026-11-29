@@ -231,13 +231,13 @@ const BackupRestoreModal = ({ isOpen, onClose, onRestoreComplete }) => {
 
           {status && (
             <div
-              className={`p-3 rounded-lg text-xs ${
+              className={`ads-banner ${
                 status.type === "success"
-                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
-                  : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30"
+                  ? "ads-banner-success"
+                  : "ads-banner-danger"
               }`}
             >
-              {status.text}
+              <span>{status.text}</span>
             </div>
           )}
         </div>

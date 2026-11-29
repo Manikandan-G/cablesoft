@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import DatabaseService from "../services/databaseService";
 import { getLocalDateString } from "../utils/dateUtils";
+import AdsPageHeader from "../components/ads/AdsPageHeader";
+import { AdsKpiSkeleton } from "../components/ads/AdsSkeleton";
 
 const INR_FORMATTER = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -167,62 +169,44 @@ const DashboardPage = ({ onNavigate }) => {
   const monthLabel = new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
   return (
-    <div className="h-full overflow-y-auto" style={{ backgroundColor: "var(--ds-surface)" }}>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-10 py-5 sm:py-8 pb-10 space-y-6 sm:space-y-10">
-        {/* Top Greeting & KPI Row */}
-        <section className="space-y-5">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1
-                className="text-2xl md:text-[28px] font-bold tracking-tight"
-                style={{ color: "var(--ds-text)", lineHeight: 1.2 }}
-              >
-                Overview
-              </h1>
-              <p className="text-sm mt-1" style={{ color: "var(--ds-text-subtle)" }}>
-                Live subscription, billing, and collection pulse for {monthLabel}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={fetchDashboardData}
-              disabled={loading}
-              className="ads-pill-btn"
+    <div className="ads-page" style={{ backgroundColor: "var(--ds-surface)" }}>
+      <AdsPageHeader
+        breadcrumbs={[{ label: "CableSoft" }, { label: "Overview" }]}
+        title="Overview"
+        subtitle={`Live subscription, billing, and collection pulse for ${monthLabel}`}
+        actions={
+          <button
+            type="button"
+            onClick={fetchDashboardData}
+            disabled={loading}
+            className="ads-btn ads-btn-default text-xs flex items-center gap-1.5"
+          >
+            <svg
+              className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
             >
-              <svg
-                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                />
-              </svg>
-              <span>Refresh metrics</span>
-            </button>
-          </div>
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+              />
+            </svg>
+            <span>Refresh</span>
+          </button>
+        }
+      />
 
-          {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="p-5 rounded-xl animate-pulse space-y-3"
-                  style={{ border: "1px solid var(--ds-border)", backgroundColor: "var(--ds-surface-raised)" }}
-                >
-                  <div className="h-3 w-20 rounded" style={{ backgroundColor: "var(--ds-background-neutral)" }} />
-                  <div className="h-7 w-28 rounded" style={{ backgroundColor: "var(--ds-background-neutral)" }} />
-                  <div className="h-3 w-32 rounded" style={{ backgroundColor: "var(--ds-background-neutral)" }} />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 md:px-10 py-4 sm:py-6 pb-10 space-y-6 sm:space-y-8">
+          {/* KPI Row */}
+          <section>
+            {loading ? (
+              <AdsKpiSkeleton count={4} />
+            ) : (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               {[
                 {
                   label: "Subscribers",
@@ -259,31 +243,33 @@ const DashboardPage = ({ onNavigate }) => {
               ].map((kpi) => (
                 <div
                   key={kpi.label}
-                  className="p-5 rounded-xl transition-colors"
+                  className="p-3.5 sm:p-5 rounded-xl transition-colors overflow-hidden min-w-0"
                   style={{
                     backgroundColor: "var(--ds-surface-raised)",
                     border: "1px solid var(--ds-border)",
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span
-                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                        className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full flex-shrink-0"
                         style={{ backgroundColor: kpi.dot }}
                       />
-                      <span className="text-xs font-semibold" style={{ color: "var(--ds-text-subtle)" }}>
+                      <span className="text-xs font-semibold truncate" style={{ color: "var(--ds-text-subtle)" }}>
                         {kpi.label}
                       </span>
                     </div>
-                    <span className={`ads-lozenge ${kpi.badgeClass} ads-tabular`}>{kpi.badge}</span>
+                    <span className={`ads-lozenge ${kpi.badgeClass} ads-tabular max-w-full truncate`}>
+                      {kpi.badge}
+                    </span>
                   </div>
                   <div
-                    className="text-2xl font-bold ads-tabular mt-3"
+                    className="text-xl sm:text-2xl font-bold ads-tabular mt-2.5 sm:mt-3 truncate"
                     style={{ color: "var(--ds-text)" }}
                   >
                     {kpi.value}
                   </div>
-                  <div className="text-xs mt-1.5" style={{ color: "var(--ds-text-subtlest)" }}>
+                  <div className="text-[11px] sm:text-xs mt-1 truncate" style={{ color: "var(--ds-text-subtlest)" }}>
                     {kpi.meta}
                   </div>
                 </div>
@@ -463,6 +449,7 @@ const DashboardPage = ({ onNavigate }) => {
             </div>
           </div>
         </section>
+        </div>
       </div>
     </div>
   );
