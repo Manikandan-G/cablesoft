@@ -12,6 +12,18 @@ const {
 
 const isDev = !app.isPackaged;
 
+// Ensure Windows taskbar and notifications use CableSoft's custom icon & identity
+if (process.platform === "win32") {
+  app.setAppUserModelId("com.cablesoft.management");
+}
+
+function getAppIconPath() {
+  const iconFile = process.platform === "win32" ? "icon.ico" : "icon.png";
+  const candidate = path.join(__dirname, "../assets", iconFile);
+  if (fs.existsSync(candidate)) return candidate;
+  return path.join(__dirname, "../assets/icon.png");
+}
+
 // Prevent multiple instances from contending on the same SQLite database
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
@@ -44,7 +56,7 @@ function createWindow() {
     width: 1200,
     height: 800,
     show: false,
-    icon: path.join(__dirname, "../assets/icon.png"),
+    icon: getAppIconPath(),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,

@@ -1,6 +1,6 @@
 {
   "name": "cablesoftv3",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Cable TV Subscription Management System",
   "homepage": "./",
   "author": "manikandan ganesan",
@@ -81,6 +81,7 @@
       "build/**/*",
       "electron/**/*",
       "assets/icon.png",
+      "assets/icon.ico",
       "node_modules/**/*"
     ],
     "extends": null,
@@ -89,8 +90,7 @@
       "category": "public.app-category.business"
     },
     "win": {
-      "icon": "assets/icon.png",
-      "signAndEditExecutable": false,
+      "icon": "assets/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -103,6 +103,11 @@
     "linux": {
       "icon": "assets/icon.png",
       "category": "Office",
+      "desktop": {
+        "Name": "CableSoft",
+        "Comment": "Cable TV Subscription Management System",
+        "Categories": "Office;Finance;"
+      },
       "target": [
         {
           "target": "AppImage",
@@ -117,7 +122,13 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CableSoft"
     }
   }
 }
