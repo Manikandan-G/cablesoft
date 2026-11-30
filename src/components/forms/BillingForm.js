@@ -74,6 +74,18 @@ const BillingForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
     }
   }, [subscriberCode, handleSubscriberSearch]);
 
+  // Auto-search after 350ms pause when user types a valid street-connection code (e.g. 1-7)
+  useEffect(() => {
+    const trimmed = (searchCode || "").trim();
+    if (!/^\d+-\d+$/.test(trimmed) || trimmed === lastFetchedCodeRef.current) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      handleSubscriberSearch(trimmed);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchCode, handleSubscriberSearch]);
+
   const handleGenerateBill = async (e) => {
     e.preventDefault();
     
@@ -158,7 +170,21 @@ const BillingForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
             type="text"
             value={searchCode}
             onChange={(e) => setSearchCode(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSubscriberSearch(searchCode)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === "Tab") {
+                if (e.key === "Enter") e.preventDefault();
+                if (searchCode.trim() && searchCode.trim() !== lastFetchedCodeRef.current) {
+                  handleSubscriberSearch(searchCode);
+                }
+              }
+            }}
+            onBlur={() => {
+              const trimmed = (searchCode || "").trim();
+              if (/^\d+-\d+$/.test(trimmed) && trimmed !== lastFetchedCodeRef.current) {
+                handleSubscriberSearch(trimmed);
+              }
+            }}
+            enterKeyHint="search"
             placeholder="Enter code (e.g. 1-7)"
             className="ads-input flex-1"
           />

@@ -30,12 +30,12 @@ const BillSortIcon = ({ field, sortField, sortDirection }) => {
 
 const EditBillForm = ({ bill, onSave, onCancel }) => {
   const [formData, setFormData] = useState({
-    subscription_amount: bill.subscription_amount || 0,
-    bill_date: bill.bill_date.split('T')[0],
-    due_date: bill.due_date.split('T')[0],
-    previous_balance: bill.previous_balance || 0,
-    credit_applied: bill.credit_applied || 0,
-    status: bill.status || 'pending'
+    subscription_amount: bill.subscription_amount ?? 0,
+    bill_date: String(bill.bill_date || "").split("T")[0],
+    due_date: String(bill.due_date || "").split("T")[0],
+    previous_balance: bill.previous_balance ?? 0,
+    credit_applied: bill.credit_applied ?? 0,
+    status: bill.status || "pending",
   });
 
   const handleInputChange = (e) => {

@@ -88,15 +88,8 @@ const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
     setSearchCode(e.target.value);
   };
 
-  const handleSubscriberCodeKeyPress = (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      searchSubscriber();
-    }
-  };
-
-  const searchSubscriber = async () => {
-    const trimmed = searchCode.trim();
+  const searchSubscriber = useCallback(async (overrideCode) => {
+    const trimmed = (overrideCode !== undefined ? overrideCode : searchCode).trim();
     if (!trimmed) {
       onError && onError("Please enter a subscriber code");
       return;
@@ -135,6 +128,28 @@ const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
       onError && onError(error.message);
     } finally {
       setSearchingSubscriber(false);
+    }
+  }, [searchCode, onSubscriberSelect, onSuccess, onError]);
+
+  // Auto-search after 350ms pause when user types a valid street-connection code (e.g. 1-7)
+  useEffect(() => {
+    const trimmed = (searchCode || "").trim();
+    if (!/^\d+-\d+$/.test(trimmed) || trimmed === lastLoadedCodeRef.current) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      searchSubscriber(trimmed);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchCode, searchSubscriber]);
+
+  const handleSubscriberCodeKeyDown = (e) => {
+    if (e.key === "Enter" || e.key === "Tab") {
+      if (e.key === "Enter") e.preventDefault();
+      const trimmed = (searchCode || "").trim();
+      if (trimmed && trimmed !== lastLoadedCodeRef.current) {
+        searchSubscriber(trimmed);
+      }
     }
   };
 
@@ -242,14 +257,21 @@ const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
             type="text"
             value={searchCode}
             onChange={handleSearchCodeChange}
-            onKeyPress={handleSubscriberCodeKeyPress}
+            onKeyDown={handleSubscriberCodeKeyDown}
+            onBlur={() => {
+              const trimmed = (searchCode || "").trim();
+              if (/^\d+-\d+$/.test(trimmed) && trimmed !== lastLoadedCodeRef.current) {
+                searchSubscriber(trimmed);
+              }
+            }}
+            enterKeyHint="search"
             placeholder="Enter code (e.g. 1-7)"
             className="ads-input flex-1"
             disabled={searchingSubscriber}
           />
           <button
             type="button"
-            onClick={searchSubscriber}
+            onClick={() => searchSubscriber()}
             disabled={searchingSubscriber || !searchCode.trim()}
             className="ads-btn ads-btn-primary"
           >

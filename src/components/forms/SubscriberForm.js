@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { DatabaseService } from "../../services/databaseService";
 import { useToast } from "../common/Toast";
+
+const CODE_PATTERN = /^\d+-\d+$/;
 
 const SubscriberForm = ({
   onSubmit,
@@ -35,26 +37,53 @@ const SubscriberForm = ({
   const [currentSubscriber, setCurrentSubscriber] = useState(null);
   const [isDuplicateCode, setIsDuplicateCode] = useState(false);
   const [duplicateMessage, setDuplicateMessage] = useState("");
+  const prevSubmenuRef = useRef(currentSubmenu);
+  const lastLookedUpCodeRef = useRef("");
   const toast = useToast();
+
+  const resolveDropdownValue = useCallback((list, rawVal) => {
+    if (rawVal === undefined || rawVal === null || rawVal === "") return "";
+    const strVal = String(rawVal);
+    const match = list.find(
+      (item) =>
+        item.name === strVal || String(item.id ?? item.name) === strVal
+    );
+    return match ? String(match.id ?? match.name) : strVal;
+  }, []);
 
   useEffect(() => {
     if (editingItem) {
+      const normalizedCode =
+        editingItem.code ||
+        `${editingItem.street_id ?? ""}-${editingItem.connection_id ?? ""}`;
+      lastLookedUpCodeRef.current = normalizedCode;
       setFormData({
         subscriber_name: editingItem.subscriber_name || "",
-        code:
-          editingItem.code ||
-          `${editingItem.street_id}-${editingItem.connection_id}`,
+        code: normalizedCode,
         box_no: editingItem.box_no || "",
-        area: editingItem.area || "",
-        street: editingItem.street || "",
-        advance_amount: editingItem.advance_amount || "",
-        subscription_amount: editingItem.subscription_amount || "",
-        opening_balance: editingItem.opening_balance || "",
+        area: resolveDropdownValue(areas, editingItem.area),
+        street: resolveDropdownValue(streets, editingItem.street),
+        advance_amount:
+          editingItem.advance_amount !== undefined &&
+          editingItem.advance_amount !== null
+            ? editingItem.advance_amount
+            : "",
+        subscription_amount:
+          editingItem.subscription_amount !== undefined &&
+          editingItem.subscription_amount !== null
+            ? editingItem.subscription_amount
+            : "",
+        opening_balance:
+          editingItem.opening_balance !== undefined &&
+          editingItem.opening_balance !== null
+            ? editingItem.opening_balance
+            : "",
         last_bill_date: editingItem.last_bill_date || "",
         billing_type: editingItem.billing_type || "postpaid",
       });
       setCurrentSubscriber(editingItem);
     } else {
+      lastLookedUpCodeRef.current = "";
       setFormData({
         subscriber_name: "",
         code: "",
@@ -69,10 +98,13 @@ const SubscriberForm = ({
       });
       setCurrentSubscriber(null);
     }
-  }, [editingItem]);
+  }, [editingItem, areas, streets, resolveDropdownValue]);
 
-  // Reset form when submenu changes
+  // Reset form ONLY when submenu actually changes (never on initial drawer mount)
   useEffect(() => {
+    if (prevSubmenuRef.current === currentSubmenu) return;
+    prevSubmenuRef.current = currentSubmenu;
+    lastLookedUpCodeRef.current = "";
     setFormData({
       subscriber_name: "",
       code: "",
@@ -86,7 +118,7 @@ const SubscriberForm = ({
       billing_type: "postpaid",
     });
     setCurrentSubscriber(null);
-    setEditingItem(null);
+    if (setEditingItem) setEditingItem(null);
   }, [currentSubmenu, setEditingItem]);
 
   // Check for duplicate code in add mode
@@ -149,83 +181,101 @@ const SubscriberForm = ({
     }));
   };
 
-  const handleCodeLookup = async (code) => {
-    if (!code || !code.includes("-")) {
-      return;
-    }
-
-    setLookupLoading(true);
-    try {
-      // Determine account state based on current submenu
-      const accountState = currentSubmenu === "deactivated" ? 0 : 1;
-
-      const subscriber = await DatabaseService.getSubscriberByCode(
-        code,
-        accountState
-      );
-
-      if (subscriber) {
-        // Found subscriber - populate form
-        console.log("Subscriber data:", subscriber);
-        console.log("Available areas:", areas);
-        console.log("Available streets:", streets);
-        
-        // Find matching area and street from the dropdown options
-        // The subscriber data contains name strings, but dropdowns use id || name as values
-        const matchingArea = areas.find(
-          (area) => area.name === subscriber.area
-        );
-        
-        const matchingStreet = streets.find(
-          (street) => street.name === subscriber.street
-        );
-
-        console.log("Matching area:", matchingArea);
-        console.log("Matching street:", matchingStreet);
-
-        const selectedAreaValue = matchingArea ? (matchingArea.id || matchingArea.name).toString() : "";
-        const selectedStreetValue = matchingStreet ? (matchingStreet.id || matchingStreet.name).toString() : "";
-        
-        console.log("Selected area value:", selectedAreaValue);
-        console.log("Selected street value:", selectedStreetValue);
-
-        setFormData((prev) => ({
-          ...prev,
-          subscriber_name: subscriber.subscriber_name || "",
-          code: `${subscriber.street_id}-${subscriber.connection_id}`,
-          box_no: subscriber.box_no || "",
-          area: selectedAreaValue,
-          street: selectedStreetValue,
-          advance_amount: subscriber.advance_amount !== undefined ? subscriber.advance_amount : "",
-          subscription_amount: subscriber.subscription_amount !== undefined ? subscriber.subscription_amount : "",
-          opening_balance: subscriber.opening_balance !== undefined ? subscriber.opening_balance : "",
-          last_bill_date: subscriber.last_bill_date || "",
-          billing_type: subscriber.billing_type || "postpaid",
-        }));
-
-        setCurrentSubscriber(subscriber);
-        setEditingItem(subscriber);
-        toast.showSuccess("Subscriber found and loaded");
-        
-        // Trigger scroll to found subscriber
-        if (onSubscriberFound) {
-          onSubscriberFound(subscriber);
-        }
-      } else {
-        toast.showWarning("No subscriber found with this code");
+  const handleCodeLookup = useCallback(
+    async (code, { silentNotFound = false } = {}) => {
+      const trimmed = (code || "").trim();
+      if (!CODE_PATTERN.test(trimmed)) {
+        return;
       }
-    } catch (error) {
-      console.error("Error looking up subscriber:", error);
-      toast.showError("Error searching for subscriber");
-    } finally {
-      setLookupLoading(false);
+
+      lastLookedUpCodeRef.current = trimmed;
+      setLookupLoading(true);
+      try {
+        const accountState = currentSubmenu === "deactivated" ? 0 : 1;
+        const subscriber = await DatabaseService.getSubscriberByCode(
+          trimmed,
+          accountState
+        );
+
+        if (subscriber) {
+          const selectedAreaValue = resolveDropdownValue(areas, subscriber.area);
+          const selectedStreetValue = resolveDropdownValue(streets, subscriber.street);
+
+          setFormData((prev) => ({
+            ...prev,
+            subscriber_name: subscriber.subscriber_name || "",
+            code: `${subscriber.street_id}-${subscriber.connection_id}`,
+            box_no: subscriber.box_no || "",
+            area: selectedAreaValue,
+            street: selectedStreetValue,
+            advance_amount:
+              subscriber.advance_amount !== undefined &&
+              subscriber.advance_amount !== null
+                ? subscriber.advance_amount
+                : "",
+            subscription_amount:
+              subscriber.subscription_amount !== undefined &&
+              subscriber.subscription_amount !== null
+                ? subscriber.subscription_amount
+                : "",
+            opening_balance:
+              subscriber.opening_balance !== undefined &&
+              subscriber.opening_balance !== null
+                ? subscriber.opening_balance
+                : "",
+            last_bill_date: subscriber.last_bill_date || "",
+            billing_type: subscriber.billing_type || "postpaid",
+          }));
+
+          setCurrentSubscriber(subscriber);
+          if (setEditingItem) setEditingItem(subscriber);
+          toast.showSuccess("Subscriber found and loaded");
+
+          if (onSubscriberFound) {
+            onSubscriberFound(subscriber);
+          }
+        } else if (!silentNotFound) {
+          toast.showWarning("No subscriber found with this code");
+        }
+      } catch (err) {
+        console.error("Error looking up subscriber:", err);
+        if (!silentNotFound) {
+          toast.showError("Error searching for subscriber");
+        }
+      } finally {
+        setLookupLoading(false);
+      }
+    },
+    [currentSubmenu, areas, streets, resolveDropdownValue, setEditingItem, onSubscriberFound, toast]
+  );
+
+  // Auto-lookup subscriber after 350ms pause when typing a valid code in Edit / Deactivated mode
+  useEffect(() => {
+    if (currentSubmenu === "add") return undefined;
+    const trimmed = (formData.code || "").trim();
+    if (!CODE_PATTERN.test(trimmed) || trimmed === lastLookedUpCodeRef.current) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      handleCodeLookup(trimmed, { silentNotFound: true });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [formData.code, currentSubmenu, handleCodeLookup]);
+
+  const handleCodeKeyDown = (e) => {
+    if (e.key === "Enter" || e.key === "Tab") {
+      if (e.key === "Enter") e.preventDefault();
+      const trimmed = (e.target.value || "").trim();
+      if (currentSubmenu !== "add" && CODE_PATTERN.test(trimmed) && trimmed !== lastLookedUpCodeRef.current) {
+        handleCodeLookup(trimmed);
+      }
     }
   };
 
-  const handleCodeKeyPress = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleCodeLookup(e.target.value);
+  const handleCodeBlur = (e) => {
+    const trimmed = (e.target.value || "").trim();
+    if (currentSubmenu !== "add" && CODE_PATTERN.test(trimmed) && trimmed !== lastLookedUpCodeRef.current) {
+      handleCodeLookup(trimmed, { silentNotFound: true });
     }
   };
 
@@ -454,8 +504,10 @@ const SubscriberForm = ({
                 name="code"
                 value={formData.code}
                 onChange={handleChange}
-                onKeyPress={handleCodeKeyPress}
-                placeholder="e.g. 1-12 (Enter to search)"
+                onKeyDown={handleCodeKeyDown}
+                onBlur={handleCodeBlur}
+                enterKeyHint="search"
+                placeholder="e.g. 1-12"
                 className="ads-input"
                 required
               />
