@@ -13,16 +13,22 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.core.content.FileProvider;
+
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.channels.FileChannel;
 
 /**
@@ -285,5 +291,118 @@ public class DirectDbPlugin extends Plugin {
                 call.reject("Android print failed: " + e.getMessage(), e);
             }
         });
+    }
+
+    private HttpURLConnection openConnectionFollowingRedirects(String urlStr) throws IOException {
+        String current = urlStr;
+        for (int i = 0; i < 6; i++) {
+            HttpURLConnection conn = (HttpURLConnection) new URL(current).openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(30000);
+            conn.setRequestProperty("User-Agent", "CableSoft-Android");
+            int code = conn.getResponseCode();
+            if (code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == HttpURLConnection.HTTP_SEE_OTHER
+                    || code == 307
+                    || code == 308) {
+                String location = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (location == null || location.isEmpty()) {
+                    throw new IOException("Redirect without Location header");
+                }
+                current = location;
+                continue;
+            }
+            if (code >= 400) {
+                conn.disconnect();
+                throw new IOException("HTTP " + code + " downloading APK");
+            }
+            return conn;
+        }
+        throw new IOException("Too many redirects while downloading APK");
+    }
+
+    @PluginMethod
+    public void downloadAndInstallApk(PluginCall call) {
+        final String url = call.getString("url", "");
+        if (url == null || url.isEmpty()) {
+            call.reject("Download URL is required");
+            return;
+        }
+
+        // Check Android 8+ "Install unknown apps" permission first
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!getContext().getPackageManager().canRequestPackageInstalls()) {
+                Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                permIntent.setData(Uri.parse("package:" + getContext().getPackageName()));
+                permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(permIntent);
+
+                JSObject ret = new JSObject();
+                ret.put("needsPermission", true);
+                call.resolve(ret);
+                return;
+            }
+        }
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                conn = openConnectionFollowingRedirects(url);
+                long totalBytes = conn.getContentLengthLong();
+                File apkFile = new File(getContext().getCacheDir(), "cablesoft_update.apk");
+
+                try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                     FileOutputStream out = new FileOutputStream(apkFile)) {
+                    byte[] buffer = new byte[16384];
+                    long downloaded = 0;
+                    long lastEmit = 0;
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, read);
+                        downloaded += read;
+                        long now = System.currentTimeMillis();
+                        if (now - lastEmit >= 150) {
+                            lastEmit = now;
+                            JSObject progress = new JSObject();
+                            int pct = totalBytes > 0
+                                    ? (int) Math.min(100, Math.round((downloaded * 100.0) / totalBytes))
+                                    : 0;
+                            progress.put("percent", pct);
+                            progress.put("transferred", downloaded);
+                            progress.put("total", Math.max(0, totalBytes));
+                            notifyListeners("apkDownloadProgress", progress);
+                        }
+                    }
+                    JSObject doneProgress = new JSObject();
+                    doneProgress.put("percent", 100);
+                    doneProgress.put("transferred", downloaded);
+                    doneProgress.put("total", totalBytes > 0 ? totalBytes : downloaded);
+                    notifyListeners("apkDownloadProgress", doneProgress);
+                }
+
+                Uri apkUri = FileProvider.getUriForFile(
+                        getContext(),
+                        getContext().getPackageName() + ".fileprovider",
+                        apkFile
+                );
+                Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(installIntent);
+
+                JSObject ret = new JSObject();
+                ret.put("started", true);
+                ret.put("path", apkFile.getAbsolutePath());
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("APK download failed: " + e.getMessage(), e);
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
     }
 }

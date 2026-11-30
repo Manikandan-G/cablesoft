@@ -49,18 +49,35 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Build Android APK (Debug / Sideloadable)
+      - name: Build Signed Release Android APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
-          ./gradlew assembleDebug
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > cablesoft-release.jks
+            export ANDROID_KEYSTORE_PATH="$(pwd)/cablesoft-release.jks"
+            ./gradlew assembleRelease
+            rm -f cablesoft-release.jks
+          else
+            echo "Warning: ANDROID_KEYSTORE_BASE64 not set; building debug APK"
+            ./gradlew assembleDebug
+          fi
 
       - name: Prepare APK artifact
         run: |
           VERSION=$(node -p "require('./package.json').version")
           mkdir -p dist-android
-          cp android/app/build/outputs/apk/debug/app-debug.apk "dist-android/CableSoft-v${VERSION}-android.apk"
+          if [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "dist-android/CableSoft-v${VERSION}-android.apk"
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk "dist-android/CableSoft-v${VERSION}-android.apk"
+          fi
 
       - name: Upload APK as Workflow Artifact
         uses: actions/upload-artifact@v4

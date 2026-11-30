@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import pkg from "../../../package.json";
 
+const DirectDb = registerPlugin("DirectDb");
 const GITHUB_LATEST_RELEASE_URL =
   "https://api.github.com/repos/Manikandan-G/cablesoft/releases/latest";
 
@@ -111,9 +112,32 @@ const UpdateBanner = () => {
       const timer = setTimeout(() => checkMobileUpdate(false), 3000);
       const onManualCheck = () => checkMobileUpdate(true);
       window.addEventListener("cablesoft:check-mobile-update", onManualCheck);
+
+      let progressHandle = null;
+      DirectDb.addListener("apkDownloadProgress", (prog) => {
+        setUpdateState((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: "downloading",
+                percent: prog.percent ?? 0,
+                transferred: prog.transferred ?? 0,
+                total: prog.total ?? 0,
+              }
+            : prev
+        );
+      })
+        .then((handle) => {
+          progressHandle = handle;
+        })
+        .catch(() => {});
+
       return () => {
         clearTimeout(timer);
         window.removeEventListener("cablesoft:check-mobile-update", onManualCheck);
+        if (progressHandle && typeof progressHandle.remove === "function") {
+          progressHandle.remove();
+        }
       };
     }
 
@@ -131,15 +155,54 @@ const UpdateBanner = () => {
     return null;
   }
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (isMobile && updateState?.downloadUrl) {
-      window.open(updateState.downloadUrl, "_system");
+      if (!updateState.hasApk) {
+        window.open(updateState.downloadUrl, "_system");
+        return;
+      }
+      setUpdateState((prev) => ({
+        ...prev,
+        status: "downloading",
+        percent: 0,
+        transferred: 0,
+        total: 0,
+      }));
+      try {
+        const res = await DirectDb.downloadAndInstallApk({
+          url: updateState.downloadUrl,
+        });
+        if (res?.needsPermission) {
+          setUpdateState((prev) => ({
+            ...prev,
+            status: "available",
+            permissionHint:
+              "Enable 'Allow from this source' in Android Settings, then tap Download & Install again.",
+          }));
+        } else {
+          setUpdateState((prev) => ({
+            ...prev,
+            status: "downloaded",
+          }));
+        }
+      } catch (err) {
+        setUpdateState((prev) => ({
+          ...prev,
+          status: "error",
+          error: err?.message || "Failed to download APK",
+          manual: true,
+        }));
+      }
       return;
     }
     window.electronAPI?.updater?.downloadUpdate();
   };
 
   const handleInstall = () => {
+    if (isMobile && updateState?.downloadUrl) {
+      handleDownload();
+      return;
+    }
     window.electronAPI?.updater?.installUpdate();
   };
 
@@ -188,7 +251,13 @@ const UpdateBanner = () => {
 
         {status === "available" && (
           <span className="text-xs font-medium">
-            New update <strong>v{availableVersion}</strong> is available (current v{currentVersion}).
+            {updateState.permissionHint ? (
+              updateState.permissionHint
+            ) : (
+              <>
+                New update <strong>v{availableVersion}</strong> is available (current v{currentVersion}).
+              </>
+            )}
           </span>
         )}
 
@@ -232,7 +301,11 @@ const UpdateBanner = () => {
             onClick={handleDownload}
             className="ads-btn ads-btn-primary text-xs py-1 px-3"
           >
-            {isMobile ? (updateState.hasApk ? "Download APK" : "View Release") : "Download Update"}
+            {isMobile
+              ? updateState.hasApk
+                ? "Download & Install"
+                : "View Release"
+              : "Download Update"}
           </button>
         )}
 
@@ -242,7 +315,7 @@ const UpdateBanner = () => {
             onClick={handleInstall}
             className="ads-btn ads-btn-primary text-xs py-1 px-3"
           >
-            Restart &amp; Install
+            {isMobile ? "Install APK" : "Restart & Install"}
           </button>
         )}
 
