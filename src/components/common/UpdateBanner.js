@@ -217,7 +217,7 @@ const UpdateBanner = () => {
 
   return (
     <div
-      className={`mx-3.5 sm:mx-6 mt-3 flex-shrink-0 justify-between flex-wrap gap-3 ${bannerClass}`}
+      className={`mx-3.5 sm:mx-6 my-3 flex-shrink-0 justify-between flex-wrap gap-3 ${bannerClass}`}
       style={{
         backgroundColor:
           status === "available" || status === "downloading" || status === "checking" || status === "not-available" || status === "dev-mode"
