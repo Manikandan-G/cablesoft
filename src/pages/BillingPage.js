@@ -190,6 +190,7 @@ const BillingPage = () => {
                   onSuccess={handleBillSuccess}
                   onError={handleBillError}
                   onSubscriberSelect={handleSubscriberSelect}
+                  refreshTrigger={refreshTrigger}
                 />
               </div>
             </section>
@@ -209,6 +210,7 @@ const BillingPage = () => {
               <div className="p-5 overflow-y-auto flex-1">
                 <BillingHistoryTable
                   subscriberCode={subscriberCode}
+                  onSuccess={handleBillSuccess}
                   onError={handleBillError}
                   refreshTrigger={refreshTrigger}
                 />

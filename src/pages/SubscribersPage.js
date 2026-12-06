@@ -112,18 +112,25 @@ const SubscribersPage = ({
   const [billingTypeFilter, setBillingTypeFilter] = useState("all"); // all | postpaid | prepaid
   const [connectionFilter, setConnectionFilter] = useState("all"); // all | active | inactive
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMode, setDrawerMode] = useState(currentSubmenu);
 
   // Open the slide-over ADS Drawer automatically when an item is selected for editing
   useEffect(() => {
     if (editingItem) {
+      setDrawerMode(currentSubmenu === "deactivated" ? "deactivated" : "edit");
       setDrawerOpen(true);
     }
-  }, [editingItem]);
+  }, [editingItem, currentSubmenu]);
 
-  // Clear scroll item when submenu changes
+  // Clear scroll item and sync drawer when submenu changes
   useEffect(() => {
     setScrollToItem(null);
-  }, [currentSubmenu]);
+    setDrawerOpen(false);
+    setDrawerMode(currentSubmenu);
+    if (setEditingItem) {
+      setEditingItem(null);
+    }
+  }, [currentSubmenu, setEditingItem]);
 
   // Fetch bill statuses when data changes
   useEffect(() => {
@@ -241,8 +248,15 @@ const SubscribersPage = ({
     }
   };
 
-  const handleOpenAddDrawer = () => {
+  const handleOpenPrimaryDrawer = () => {
     if (setEditingItem) setEditingItem(null);
+    setDrawerMode(
+      currentSubmenu === "deactivated"
+        ? "deactivated"
+        : currentSubmenu === "edit"
+        ? "edit"
+        : "add"
+    );
     setDrawerOpen(true);
   };
 
@@ -278,13 +292,25 @@ const SubscribersPage = ({
         actions={
           <button
             type="button"
-            onClick={handleOpenAddDrawer}
+            onClick={handleOpenPrimaryDrawer}
             className="ads-btn ads-btn-primary text-xs flex items-center gap-1.5"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>{currentSubmenu === "deactivated" ? "Manage Account" : "New Subscriber"}</span>
+            {currentSubmenu === "edit" ? (
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+            ) : (
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+            )}
+            <span>
+              {currentSubmenu === "deactivated"
+                ? "Manage Account"
+                : currentSubmenu === "edit"
+                ? "Edit Subscriber"
+                : "New Subscriber"}
+            </span>
           </button>
         }
         bottomBar={
@@ -455,6 +481,7 @@ const SubscribersPage = ({
                 embedded
                 onEdit={(item) => {
                   onEdit?.(item);
+                  setDrawerMode(currentSubmenu === "deactivated" ? "deactivated" : "edit");
                   setDrawerOpen(true);
                 }}
                 onDelete={currentSubmenu === "edit" ? onDelete : null}
@@ -486,30 +513,39 @@ const SubscribersPage = ({
         isOpen={drawerOpen}
         onClose={handleCloseDrawer}
         title={
-          editingItem
+          editingItem || drawerMode === "edit"
             ? "Edit Subscriber"
-            : currentSubmenu === "deactivated"
+            : drawerMode === "deactivated"
             ? "Manage Deactivated Account"
             : "New Subscriber"
         }
         subtitle={
           editingItem
             ? `Updating ${editingItem.street_id}-${editingItem.connection_id}`
-            : "Enter account details to register or manage a subscriber"
+            : drawerMode === "edit"
+            ? "Enter subscriber code to load and edit details"
+            : drawerMode === "deactivated"
+            ? "Enter subscriber code to manage or reactivate a deactivated account"
+            : "Enter account details to register a new subscriber"
         }
         badge={
           <span className="ads-lozenge ads-lozenge-info">
-            {editingItem ? "Edit" : currentSubmenu === "deactivated" ? "Archive" : "Create"}
+            {editingItem || drawerMode === "edit"
+              ? "Edit"
+              : drawerMode === "deactivated"
+              ? "Archive"
+              : "Create"}
           </span>
         }
       >
         <SubscriberForm
           onSubmit={handleFormSubmit}
+          onCancel={handleCloseDrawer}
           editingItem={editingItem}
           setEditingItem={setEditingItem}
           loading={loading}
           error={error}
-          currentSubmenu={editingItem ? "edit" : currentSubmenu}
+          currentSubmenu={drawerMode}
           areas={areas}
           streets={streets}
           existingSubscribers={data}

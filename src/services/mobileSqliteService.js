@@ -291,6 +291,16 @@ class MobileSqliteService {
 
   // --- SUBSCRIBER OPERATIONS ---
 
+  _formatSubscriber(row) {
+    if (!row) return null;
+    return {
+      ...row,
+      name: row.subscriber_name,
+      code: `${row.street_id}-${row.connection_id}`,
+      billing_type: row.billing_type || "postpaid",
+    };
+  }
+
   async getAllSubscribers(accountState = 1, connectionState = null) {
     let sql = "SELECT * FROM subscribers WHERE account_state = ?";
     const params = [accountState];
@@ -299,14 +309,16 @@ class MobileSqliteService {
       params.push(connectionState);
     }
     sql += " ORDER BY street_id ASC, connection_id ASC";
-    return this._all(sql, params);
+    const rows = await this._all(sql, params);
+    return rows.map((row) => this._formatSubscriber(row));
   }
 
   async getSubscriberByCode(streetId, connectionId, accountState = 1) {
-    return this._get(
+    const row = await this._get(
       "SELECT * FROM subscribers WHERE street_id = ? AND connection_id = ? AND account_state = ?",
       [streetId, connectionId, accountState]
     );
+    return this._formatSubscriber(row);
   }
 
   async createSubscriber(data) {
@@ -347,7 +359,8 @@ class MobileSqliteService {
         data.last_bill_date || null,
       ]
     );
-    return this._get("SELECT * FROM subscribers WHERE account_id = ?", [res.lastID]);
+    const created = await this._get("SELECT * FROM subscribers WHERE account_id = ?", [res.lastID]);
+    return this._formatSubscriber(created);
   }
 
   async updateSubscriber(accountId, data) {
@@ -377,7 +390,8 @@ class MobileSqliteService {
         accountId,
       ]
     );
-    return this._get("SELECT * FROM subscribers WHERE account_id = ?", [accountId]);
+    const updated = await this._get("SELECT * FROM subscribers WHERE account_id = ?", [accountId]);
+    return this._formatSubscriber(updated);
   }
 
   async updateAccountState(accountId, accountState) {
@@ -620,6 +634,7 @@ class MobileSqliteService {
       const paymentId = pRes.lastID;
 
       let remaining = payAmt;
+      let billsPaid = 0;
       for (const bill of openBills) {
         if (remaining <= 0) break;
         const billOwed = roundCurrency(
@@ -643,6 +658,7 @@ class MobileSqliteService {
           [paymentId, bill.bill_id, applied]
         );
         remaining = roundCurrency(remaining - applied);
+        billsPaid++;
       }
 
       const newOpeningBalance = roundCurrency(Number(sub.opening_balance || 0) - payAmt);
@@ -658,7 +674,7 @@ class MobileSqliteService {
       const payment = await this._get("SELECT * FROM payments WHERE payment_id = ?", [
         paymentId,
       ]);
-      return { success: true, data: payment };
+      return { success: true, data: { ...payment, bills_paid: billsPaid } };
     } catch (error) {
       return { success: false, error: error.message };
     }
@@ -666,14 +682,21 @@ class MobileSqliteService {
 
   async getBills(accountId) {
     return this._all(
-      "SELECT * FROM bills WHERE account_id = ? AND COALESCE(is_cancelled, 0) = 0 ORDER BY bill_date DESC, bill_id DESC",
+      `SELECT *, (total_due - COALESCE(paid_amount, 0)) as amount_due
+       FROM bills
+       WHERE account_id = ? AND COALESCE(is_cancelled, 0) = 0
+       ORDER BY bill_date DESC, bill_id DESC`,
       [accountId]
     );
   }
 
   async getAllBills() {
     return this._all(
-      `SELECT b.*, s.subscriber_name, s.street_id, s.connection_id, s.area, s.street, s.box_no
+      `SELECT b.*,
+              s.subscriber_name,
+              (s.street_id || '-' || s.connection_id) as subscriber_code,
+              s.street_id, s.connection_id, s.area, s.street, s.box_no,
+              (b.total_due - COALESCE(b.paid_amount, 0)) as amount_due
        FROM bills b
        LEFT JOIN subscribers s ON b.account_id = s.account_id
        WHERE COALESCE(b.is_cancelled, 0) = 0
@@ -683,6 +706,42 @@ class MobileSqliteService {
 
   async createBill(billData) {
     try {
+      const accountId = billData.account_id;
+      const subAmt = roundCurrency(Math.max(0, Number(billData.subscription_amount || 0)));
+      if (!accountId || !Number.isFinite(subAmt) || subAmt <= 0) {
+        return { success: false, error: "Invalid account or subscription amount" };
+      }
+
+      const subscriber = await this._get(
+        "SELECT opening_balance FROM subscribers WHERE account_id = ?",
+        [accountId]
+      );
+      if (!subscriber) {
+        return { success: false, error: "Subscriber not found" };
+      }
+
+      const billDate = String(billData.bill_date || formatLocalDate(new Date())).slice(0, 10);
+      const dueDate = billData.due_date ? String(billData.due_date).slice(0, 10) : null;
+      const periodStart = billData.billing_period_start
+        ? String(billData.billing_period_start).slice(0, 10)
+        : billDate;
+      const periodEnd = billData.billing_period_end
+        ? String(billData.billing_period_end).slice(0, 10)
+        : formatLocalDate(addDays(parseLocalDate(billDate) || new Date(), 30));
+
+      const prevBalance = roundCurrency(subscriber.opening_balance || 0);
+      const availableCredit = prevBalance < 0 ? roundCurrency(Math.abs(prevBalance)) : 0;
+      const creditApplied = roundCurrency(Math.min(subAmt, availableCredit));
+      const totalDue = roundCurrency(
+        billData.total_due !== undefined ? Number(billData.total_due) : subAmt
+      );
+      const paidAmount = roundCurrency(
+        billData.paid_amount !== undefined ? Number(billData.paid_amount) : creditApplied
+      );
+      const finalAmount = roundCurrency(Math.max(0, totalDue - paidAmount));
+      const status =
+        finalAmount <= 0.005 ? "paid" : paidAmount > 0 ? "partial" : "pending";
+
       const res = await this._run(
         `INSERT INTO bills (
           account_id, bill_date, billing_period_start, billing_period_end,
@@ -690,21 +749,33 @@ class MobileSqliteService {
           credit_applied, final_amount, due_date, status, is_cancelled
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
         [
-          billData.account_id,
-          billData.bill_date || formatLocalDate(new Date()),
-          billData.billing_period_start || formatLocalDate(new Date()),
-          billData.billing_period_end || formatLocalDate(new Date()),
-          roundCurrency(billData.subscription_amount),
-          roundCurrency(billData.previous_balance),
-          roundCurrency(billData.total_due),
-          roundCurrency(billData.paid_amount),
-          roundCurrency(billData.credit_applied),
-          roundCurrency(billData.final_amount),
-          billData.due_date || null,
-          billData.status || "pending",
+          accountId,
+          billDate,
+          periodStart,
+          periodEnd,
+          subAmt,
+          prevBalance,
+          totalDue,
+          paidAmount,
+          creditApplied,
+          finalAmount,
+          dueDate,
+          status,
         ]
       );
-      const bill = await this._get("SELECT * FROM bills WHERE bill_id = ?", [res.lastID]);
+
+      await this._run(
+        `UPDATE subscribers
+         SET opening_balance = ROUND(opening_balance + ?, 2),
+             last_bill_date = ?
+         WHERE account_id = ?`,
+        [subAmt, billDate, accountId]
+      );
+
+      const bill = await this._get(
+        `SELECT *, (total_due - COALESCE(paid_amount, 0)) as amount_due FROM bills WHERE bill_id = ?`,
+        [res.lastID]
+      );
       return { success: true, data: bill };
     } catch (error) {
       return { success: false, error: error.message };
@@ -713,22 +784,70 @@ class MobileSqliteService {
 
   async updateBill(billId, billData) {
     try {
+      const currentBill = await this._get(
+        `SELECT account_id, total_due as old_total_due, COALESCE(paid_amount, 0) as paid_amount,
+                bill_date, due_date, previous_balance, credit_applied
+         FROM bills WHERE bill_id = ? AND COALESCE(is_cancelled, 0) = 0`,
+        [billId]
+      );
+      if (!currentBill) {
+        return { success: false, error: "Bill not found" };
+      }
+
+      const newTotalDue = roundCurrency(
+        Math.max(0, Number(billData.amount_due ?? billData.total_due ?? billData.subscription_amount ?? 0))
+      );
+      const newSubAmt = roundCurrency(
+        Math.max(0, Number(billData.subscription_amount ?? newTotalDue))
+      );
+      const newCredit = roundCurrency(
+        Math.max(0, Number(billData.credit_applied ?? currentBill.credit_applied ?? 0))
+      );
+      const newPrevBal = roundCurrency(
+        Number(billData.previous_balance ?? currentBill.previous_balance ?? 0)
+      );
+      const paidAmt = roundCurrency(currentBill.paid_amount || 0);
+      const finalAmount = roundCurrency(Math.max(0, newTotalDue - newCredit));
+      const derivedStatus =
+        paidAmt >= newTotalDue - 0.005
+          ? "paid"
+          : paidAmt > 0
+          ? "partial"
+          : "pending";
+      const amountDifference = roundCurrency(
+        newTotalDue - Number(currentBill.old_total_due || 0)
+      );
+
       await this._run(
         `UPDATE bills SET
-          subscription_amount = ?, total_due = ?, paid_amount = ?,
-          final_amount = ?, due_date = ?, status = ?
+          subscription_amount = ?, bill_date = ?, due_date = ?,
+          previous_balance = ?, credit_applied = ?, total_due = ?,
+          final_amount = ?, status = ?
          WHERE bill_id = ?`,
         [
-          roundCurrency(billData.subscription_amount),
-          roundCurrency(billData.total_due),
-          roundCurrency(billData.paid_amount),
-          roundCurrency(billData.final_amount),
-          billData.due_date || null,
-          billData.status || "pending",
+          newSubAmt,
+          billData.bill_date || currentBill.bill_date,
+          billData.due_date || currentBill.due_date,
+          newPrevBal,
+          newCredit,
+          newTotalDue,
+          finalAmount,
+          derivedStatus,
           billId,
         ]
       );
-      const bill = await this._get("SELECT * FROM bills WHERE bill_id = ?", [billId]);
+
+      if (amountDifference !== 0) {
+        await this._run(
+          "UPDATE subscribers SET opening_balance = ROUND(opening_balance + ?, 2) WHERE account_id = ?",
+          [amountDifference, currentBill.account_id]
+        );
+      }
+
+      const bill = await this._get(
+        `SELECT *, (total_due - COALESCE(paid_amount, 0)) as amount_due FROM bills WHERE bill_id = ?`,
+        [billId]
+      );
       return { success: true, data: bill };
     } catch (error) {
       return { success: false, error: error.message };
@@ -750,8 +869,14 @@ class MobileSqliteService {
         [billId]
       );
       await this._run(
-        "UPDATE subscribers SET opening_balance = ROUND(opening_balance - ?, 2) WHERE account_id = ?",
-        [roundCurrency(bill.subscription_amount), bill.account_id]
+        `UPDATE subscribers
+         SET opening_balance = ROUND(opening_balance - ?, 2),
+             last_bill_date = (
+               SELECT MAX(bill_date) FROM bills
+               WHERE account_id = ? AND COALESCE(is_cancelled, 0) = 0
+             )
+         WHERE account_id = ?`,
+        [roundCurrency(bill.subscription_amount ?? bill.total_due ?? 0), bill.account_id, bill.account_id]
       );
       return { success: true, data: { bill_id: billId, cancelled: true } };
     } catch (error) {
@@ -842,15 +967,80 @@ class MobileSqliteService {
     if (!oldPayment) throw new Error("Payment not found");
 
     const newAmount = roundCurrency(paymentData.amount);
+    if (!Number.isFinite(newAmount) || newAmount <= 0) {
+      throw new Error("Payment amount must be a positive number");
+    }
+
+    const accountId = oldPayment.account_id;
     const diff = roundCurrency(newAmount - Number(oldPayment.amount || 0));
 
+    // Step 1: Revert old bill_payments allocations
+    const oldLinks = await this._all(
+      "SELECT bill_id, amount_paid FROM bill_payments WHERE payment_id = ?",
+      [paymentId]
+    );
+    for (const link of oldLinks) {
+      const bill = await this._get("SELECT * FROM bills WHERE bill_id = ?", [link.bill_id]);
+      if (bill && !bill.is_cancelled) {
+        const nextPaid = roundCurrency(
+          Math.max(0, Number(bill.paid_amount || 0) - Number(link.amount_paid || 0))
+        );
+        const nextFinal = roundCurrency(
+          Math.max(0, Number(bill.total_due || 0) - nextPaid)
+        );
+        const nextStatus =
+          nextPaid >= Number(bill.total_due || 0) - 0.005
+            ? "paid"
+            : nextPaid > 0
+            ? "partial"
+            : "pending";
+        await this._run(
+          "UPDATE bills SET paid_amount = ?, final_amount = ?, status = ? WHERE bill_id = ?",
+          [nextPaid, nextFinal, nextStatus, bill.bill_id]
+        );
+      }
+    }
+    await this._run("DELETE FROM bill_payments WHERE payment_id = ?", [paymentId]);
+
+    // Step 2: Reallocate newAmount across open bills chronologically
+    const openBills = await this._all(
+      `SELECT * FROM bills
+       WHERE account_id = ? AND COALESCE(is_cancelled, 0) = 0 AND COALESCE(paid_amount, 0) < total_due - 0.005
+       ORDER BY bill_date ASC, bill_id ASC`,
+      [accountId]
+    );
+    let remaining = newAmount;
+    for (const bill of openBills) {
+      if (remaining <= 0.005) break;
+      const owed = roundCurrency(
+        Math.max(0, Number(bill.total_due || 0) - Number(bill.paid_amount || 0))
+      );
+      if (owed <= 0) continue;
+      const applied = roundCurrency(Math.min(remaining, owed));
+      const newPaid = roundCurrency(Number(bill.paid_amount || 0) + applied);
+      const newFinal = roundCurrency(Math.max(0, Number(bill.total_due || 0) - newPaid));
+      const newStatus = newFinal <= 0.005 ? "paid" : "partial";
+
+      await this._run(
+        "UPDATE bills SET paid_amount = ?, final_amount = ?, status = ? WHERE bill_id = ?",
+        [newPaid, newFinal, newStatus, bill.bill_id]
+      );
+      await this._run(
+        "INSERT INTO bill_payments (payment_id, bill_id, amount_paid) VALUES (?, ?, ?)",
+        [paymentId, bill.bill_id, applied]
+      );
+      remaining = roundCurrency(remaining - applied);
+    }
+
+    const remainingCredit = roundCurrency(Math.max(0, remaining));
     await this._run(
-      "UPDATE payments SET amount = ?, payment_date = ?, payment_method = ?, notes = ? WHERE payment_id = ?",
+      "UPDATE payments SET amount = ?, payment_date = ?, payment_method = ?, notes = ?, remaining_credit = ? WHERE payment_id = ?",
       [
         newAmount,
         paymentData.payment_date || oldPayment.payment_date,
         paymentData.payment_method || oldPayment.payment_method,
         paymentData.notes ?? oldPayment.notes,
+        remainingCredit,
         paymentId,
       ]
     );
@@ -858,7 +1048,7 @@ class MobileSqliteService {
     if (diff !== 0) {
       await this._run(
         "UPDATE subscribers SET opening_balance = ROUND(opening_balance - ?, 2) WHERE account_id = ?",
-        [diff, oldPayment.account_id]
+        [diff, accountId]
       );
     }
 

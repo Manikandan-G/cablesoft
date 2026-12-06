@@ -363,27 +363,29 @@ class ValidationUtils {
 
   static validateSubscriber(subscriberData) {
     const errors = [];
+    const name = String(subscriberData.subscriber_name ?? "").trim();
+    const code = String(subscriberData.code ?? "").trim();
+    const boxNo = String(subscriberData.box_no ?? "").trim();
+    const area = String(subscriberData.area ?? "").trim();
+    const street = String(subscriberData.street ?? "").trim();
 
-    if (
-      !subscriberData.subscriber_name ||
-      subscriberData.subscriber_name.trim() === ""
-    ) {
+    if (!name) {
       errors.push("Subscriber name is required");
     }
 
-    if (!subscriberData.code || !subscriberData.code.includes("-")) {
+    if (!code || !/^\d+-\d+$/.test(code)) {
       errors.push("Code is required in format: street_id-connection_id");
     }
 
-    if (!subscriberData.box_no || subscriberData.box_no.trim() === "") {
+    if (!boxNo) {
       errors.push("Box number is required");
     }
 
-    if (!subscriberData.area || subscriberData.area.trim() === "") {
+    if (!area) {
       errors.push("Area is required");
     }
 
-    if (!subscriberData.street || subscriberData.street.trim() === "") {
+    if (!street) {
       errors.push("Street is required");
     }
 
@@ -416,23 +418,23 @@ class ValidationUtils {
 
   static cleanItemData(itemData) {
     return {
-      title: itemData.title?.trim() || "",
-      description: itemData.description?.trim() || "",
-      category: itemData.category?.trim() || "",
+      title: String(itemData.title ?? "").trim(),
+      description: String(itemData.description ?? "").trim(),
+      category: String(itemData.category ?? "").trim(),
       price: isPresent(itemData.price) ? parseFloat(itemData.price) : 0,
     };
   }
 
   static cleanSubscriberData(subscriberData) {
-    const [streetId, connectionId] = subscriberData.code.split("-");
+    const [streetId, connectionId] = String(subscriberData.code ?? "").trim().split("-");
 
     return {
-      subscriber_name: subscriberData.subscriber_name?.trim() || "",
+      subscriber_name: String(subscriberData.subscriber_name ?? "").trim(),
       street_id: parseInt(streetId, 10) || 0,
       connection_id: parseInt(connectionId, 10) || 0,
-      box_no: subscriberData.box_no?.trim() || "",
-      area: subscriberData.area?.trim() || "",
-      street: subscriberData.street?.trim() || "",
+      box_no: String(subscriberData.box_no ?? "").trim(),
+      area: String(subscriberData.area ?? "").trim(),
+      street: String(subscriberData.street ?? "").trim(),
       advance_amount: isPresent(subscriberData.advance_amount)
         ? parseFloat(subscriberData.advance_amount)
         : 0,
@@ -443,6 +445,10 @@ class ValidationUtils {
         ? parseFloat(subscriberData.opening_balance)
         : 0,
       last_bill_date: subscriberData.last_bill_date || null,
+      billing_type:
+        String(subscriberData.billing_type || "postpaid").toLowerCase() === "prepaid"
+          ? "prepaid"
+          : "postpaid",
       account_state:
         subscriberData.account_state !== undefined
           ? subscriberData.account_state

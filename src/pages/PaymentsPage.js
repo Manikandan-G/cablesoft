@@ -93,6 +93,7 @@ const PaymentsPage = () => {
                 onSuccess={handlePaymentSuccess}
                 onError={handlePaymentError}
                 onSubscriberSelect={handleSubscriberSelect}
+                refreshTrigger={refreshTrigger}
               />
             </div>
           </section>
@@ -109,6 +110,7 @@ const PaymentsPage = () => {
             <div className="p-5 overflow-y-auto flex-1">
               <PaymentHistoryTable
                 subscriberCode={subscriberCode}
+                onSuccess={handlePaymentSuccess}
                 onError={handlePaymentError}
                 refreshTrigger={refreshTrigger}
               />

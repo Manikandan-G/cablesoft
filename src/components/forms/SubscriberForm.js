@@ -4,8 +4,16 @@ import { useToast } from "../common/Toast";
 
 const CODE_PATTERN = /^\d+-\d+$/;
 
+const normalizeDateInput = (rawVal) => {
+  if (!rawVal) return "";
+  const str = String(rawVal).trim();
+  const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : "";
+};
+
 const SubscriberForm = ({
   onSubmit,
+  onCancel,
   editingItem,
   setEditingItem,
   loading,
@@ -43,11 +51,17 @@ const SubscriberForm = ({
 
   const resolveDropdownValue = useCallback((list, rawVal) => {
     if (rawVal === undefined || rawVal === null || rawVal === "") return "";
-    const strVal = String(rawVal);
-    const match = list.find(
-      (item) =>
-        item.name === strVal || String(item.id ?? item.name) === strVal
-    );
+    const strVal = String(rawVal).trim();
+    if (!strVal) return "";
+    const lowerVal = strVal.toLowerCase();
+    const match = list.find((item) => {
+      const itemName = String(item.name ?? item).trim();
+      const itemId = String(item.id ?? itemName).trim();
+      return (
+        itemName.toLowerCase() === lowerVal ||
+        itemId.toLowerCase() === lowerVal
+      );
+    });
     return match ? String(match.id ?? match.name) : strVal;
   }, []);
 
@@ -57,10 +71,15 @@ const SubscriberForm = ({
         editingItem.code ||
         `${editingItem.street_id ?? ""}-${editingItem.connection_id ?? ""}`;
       lastLookedUpCodeRef.current = normalizedCode;
+      setIsDuplicateCode(false);
+      setDuplicateMessage("");
       setFormData({
         subscriber_name: editingItem.subscriber_name || "",
         code: normalizedCode,
-        box_no: editingItem.box_no || "",
+        box_no:
+          editingItem.box_no !== undefined && editingItem.box_no !== null
+            ? String(editingItem.box_no)
+            : "",
         area: resolveDropdownValue(areas, editingItem.area),
         street: resolveDropdownValue(streets, editingItem.street),
         advance_amount:
@@ -78,7 +97,7 @@ const SubscriberForm = ({
           editingItem.opening_balance !== null
             ? editingItem.opening_balance
             : "",
-        last_bill_date: editingItem.last_bill_date || "",
+        last_bill_date: normalizeDateInput(editingItem.last_bill_date),
         billing_type: editingItem.billing_type || "postpaid",
       });
       setCurrentSubscriber(editingItem);
@@ -100,10 +119,11 @@ const SubscriberForm = ({
     }
   }, [editingItem, areas, streets, resolveDropdownValue]);
 
-  // Reset form ONLY when submenu actually changes (never on initial drawer mount)
+  // Reset form ONLY when submenu actually changes without an active editingItem
   useEffect(() => {
     if (prevSubmenuRef.current === currentSubmenu) return;
     prevSubmenuRef.current = currentSubmenu;
+    if (editingItem) return;
     lastLookedUpCodeRef.current = "";
     setFormData({
       subscriber_name: "",
@@ -119,7 +139,7 @@ const SubscriberForm = ({
     });
     setCurrentSubscriber(null);
     if (setEditingItem) setEditingItem(null);
-  }, [currentSubmenu, setEditingItem]);
+  }, [currentSubmenu, editingItem, setEditingItem]);
 
   // Check for duplicate code in add mode
   const checkDuplicateCode = (code) => {
@@ -205,7 +225,10 @@ const SubscriberForm = ({
             ...prev,
             subscriber_name: subscriber.subscriber_name || "",
             code: `${subscriber.street_id}-${subscriber.connection_id}`,
-            box_no: subscriber.box_no || "",
+            box_no:
+              subscriber.box_no !== undefined && subscriber.box_no !== null
+                ? String(subscriber.box_no)
+                : "",
             area: selectedAreaValue,
             street: selectedStreetValue,
             advance_amount:
@@ -223,7 +246,7 @@ const SubscriberForm = ({
               subscriber.opening_balance !== null
                 ? subscriber.opening_balance
                 : "",
-            last_bill_date: subscriber.last_bill_date || "",
+            last_bill_date: normalizeDateInput(subscriber.last_bill_date),
             billing_type: subscriber.billing_type || "postpaid",
           }));
 
@@ -249,9 +272,9 @@ const SubscriberForm = ({
     [currentSubmenu, areas, streets, resolveDropdownValue, setEditingItem, onSubscriberFound, toast]
   );
 
-  // Auto-lookup subscriber after 350ms pause when typing a valid code in Edit / Deactivated mode
+  // Auto-lookup subscriber after 350ms pause when typing a valid code in Edit / Deactivated lookup mode
   useEffect(() => {
-    if (currentSubmenu === "add") return undefined;
+    if (currentSubmenu === "add" || currentSubscriber) return undefined;
     const trimmed = (formData.code || "").trim();
     if (!CODE_PATTERN.test(trimmed) || trimmed === lastLookedUpCodeRef.current) {
       return undefined;
@@ -260,13 +283,18 @@ const SubscriberForm = ({
       handleCodeLookup(trimmed, { silentNotFound: true });
     }, 350);
     return () => clearTimeout(timer);
-  }, [formData.code, currentSubmenu, handleCodeLookup]);
+  }, [formData.code, currentSubmenu, currentSubscriber, handleCodeLookup]);
 
   const handleCodeKeyDown = (e) => {
     if (e.key === "Enter" || e.key === "Tab") {
-      if (e.key === "Enter") e.preventDefault();
+      if (e.key === "Enter" && !currentSubscriber) e.preventDefault();
       const trimmed = (e.target.value || "").trim();
-      if (currentSubmenu !== "add" && CODE_PATTERN.test(trimmed) && trimmed !== lastLookedUpCodeRef.current) {
+      if (
+        currentSubmenu !== "add" &&
+        !currentSubscriber &&
+        CODE_PATTERN.test(trimmed) &&
+        trimmed !== lastLookedUpCodeRef.current
+      ) {
         handleCodeLookup(trimmed);
       }
     }
@@ -274,7 +302,12 @@ const SubscriberForm = ({
 
   const handleCodeBlur = (e) => {
     const trimmed = (e.target.value || "").trim();
-    if (currentSubmenu !== "add" && CODE_PATTERN.test(trimmed) && trimmed !== lastLookedUpCodeRef.current) {
+    if (
+      currentSubmenu !== "add" &&
+      !currentSubscriber &&
+      CODE_PATTERN.test(trimmed) &&
+      trimmed !== lastLookedUpCodeRef.current
+    ) {
       handleCodeLookup(trimmed, { silentNotFound: true });
     }
   };
@@ -283,9 +316,13 @@ const SubscriberForm = ({
     e.preventDefault();
     try {
       // Convert area and street IDs back to names for storage
-      const selectedArea = areas.find(area => (area.id || area.name).toString() === formData.area);
-      const selectedStreet = streets.find(street => (street.id || street.name).toString() === formData.street);
-      
+      const selectedArea = areas.find(
+        (area) => String(area.id ?? area.name) === String(formData.area)
+      );
+      const selectedStreet = streets.find(
+        (street) => String(street.id ?? street.name) === String(formData.street)
+      );
+
       // Include account_id when updating
       const submitData = {
         ...formData,
@@ -317,15 +354,21 @@ const SubscriberForm = ({
             billing_type: "postpaid",
           });
         }
+      } else {
+        const errorMsg =
+          result?.error ||
+          (Array.isArray(result?.errors) ? result.errors.join(", ") : null) ||
+          "Failed to save subscriber";
+        toast.showError(errorMsg);
       }
     } catch (error) {
       console.error("Form submission error:", error);
-      toast.showError("Failed to save subscriber");
+      toast.showError(error?.message || "Failed to save subscriber");
     }
   };
 
   const handleCancel = () => {
-    setEditingItem(null);
+    if (setEditingItem) setEditingItem(null);
     setCurrentSubscriber(null);
     setFormData({
       subscriber_name: "",
@@ -339,6 +382,7 @@ const SubscriberForm = ({
       last_bill_date: "",
       billing_type: "postpaid",
     });
+    if (onCancel) onCancel();
   };
 
   const handleActivateConnection = async () => {
@@ -391,10 +435,12 @@ const SubscriberForm = ({
         subscription_amount: "",
         opening_balance: "",
         last_bill_date: "",
+        billing_type: "postpaid",
       });
       setCurrentSubscriber(null);
-      setEditingItem(null);
+      if (setEditingItem) setEditingItem(null);
       toast.showSuccess("Account activated successfully");
+      if (onCancel) onCancel();
     } catch (error) {
       toast.showError("Failed to activate account");
     }
@@ -416,10 +462,12 @@ const SubscriberForm = ({
         subscription_amount: "",
         opening_balance: "",
         last_bill_date: "",
+        billing_type: "postpaid",
       });
       setCurrentSubscriber(null);
-      setEditingItem(null);
+      if (setEditingItem) setEditingItem(null);
       toast.showSuccess("Account deactivated successfully");
+      if (onCancel) onCancel();
     } catch (error) {
       toast.showError("Failed to deactivate account");
     }
@@ -569,6 +617,12 @@ const SubscriberForm = ({
               required
             >
               <option value="">Select Area</option>
+              {formData.area &&
+                !areas.some(
+                  (area) => String(area.id ?? area.name) === String(formData.area)
+                ) && (
+                  <option value={formData.area}>{formData.area}</option>
+                )}
               {areas.map((area) => (
                 <option key={area.id || area.name} value={area.id || area.name}>
                   {area.name || area}
@@ -588,6 +642,13 @@ const SubscriberForm = ({
               required
             >
               <option value="">Select Street</option>
+              {formData.street &&
+                !streets.some(
+                  (street) =>
+                    String(street.id ?? street.name) === String(formData.street)
+                ) && (
+                  <option value={formData.street}>{formData.street}</option>
+                )}
               {streets.map((street) => (
                 <option key={street.id || street.name} value={street.id || street.name}>
                   {street.name || street}
@@ -673,7 +734,7 @@ const SubscriberForm = ({
               name="advance_amount"
               value={formData.advance_amount}
               onChange={handleChange}
-              step="0.01"
+              step="any"
               className="ads-input ads-tabular"
               disabled={isDuplicateCode}
               required
@@ -687,7 +748,7 @@ const SubscriberForm = ({
               name="subscription_amount"
               value={formData.subscription_amount}
               onChange={handleChange}
-              step="0.01"
+              step="any"
               className="ads-input ads-tabular"
               disabled={isDuplicateCode}
               required
@@ -701,7 +762,7 @@ const SubscriberForm = ({
               name="opening_balance"
               value={formData.opening_balance}
               onChange={handleChange}
-              step="0.01"
+              step="any"
               className="ads-input ads-tabular"
               disabled={isDuplicateCode}
               required

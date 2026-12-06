@@ -146,13 +146,16 @@ function App() {
   const handleDeleteItem = useCallback(
     async (id) => {
       try {
+        if (currentPage === "subscriber") {
+          return await updateAccountState(id, 0);
+        }
         return await deleteItem(id);
       } catch (err) {
         console.error("Delete item error:", err);
         throw err;
       }
     },
-    [deleteItem]
+    [currentPage, updateAccountState, deleteItem]
   );
 
   const handleRefresh = useCallback(async () => {
@@ -172,8 +175,9 @@ function App() {
   const handleFormSubmit = useCallback(
     async (itemData) => {
       try {
-        if (editingItem) {
-          const idToUse = editingItem.account_id || editingItem.id;
+        if (editingItem || itemData.account_id) {
+          const idToUse =
+            editingItem?.account_id || editingItem?.id || itemData.account_id;
           const result = await updateItem(idToUse, itemData);
           if (result.success) {
             setEditingItem(null);

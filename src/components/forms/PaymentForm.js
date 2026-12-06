@@ -8,7 +8,13 @@ const INR_FORMATTER = new Intl.NumberFormat("en-IN", {
   minimumFractionDigits: 2,
 });
 
-const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect }) => {
+const getBillAmountDue = (bill) =>
+  Number(
+    bill.amount_due ??
+      Math.max(0, Number(bill.total_due || 0) - Number(bill.paid_amount || 0))
+  );
+
+const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect, refreshTrigger = 0 }) => {
   const [subscriber, setSubscriber] = useState(null);
   const [bills, setBills] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -49,7 +55,7 @@ const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
           setSelectedBills(
             unpaidBills.map((bill) => ({
               bill_id: bill.bill_id,
-              amount_due: bill.amount_due,
+              amount_due: getBillAmountDue(bill),
             }))
           );
         } else {
@@ -84,6 +90,12 @@ const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
     }
   }, [subscriberCode, loadSubscriberInfo, resetForm]);
 
+  // Refresh subscriber balance & unpaid bills when payments are edited/deleted in PaymentHistoryTable
+  useEffect(() => {
+    if (!refreshTrigger || !lastLoadedCodeRef.current) return;
+    loadSubscriberInfo(lastLoadedCodeRef.current);
+  }, [refreshTrigger, loadSubscriberInfo]);
+
   const handleSearchCodeChange = (e) => {
     setSearchCode(e.target.value);
   };
@@ -107,7 +119,7 @@ const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
         setSelectedBills(
           unpaidBills.map((bill) => ({
             bill_id: bill.bill_id,
-            amount_due: bill.amount_due,
+            amount_due: getBillAmountDue(bill),
           }))
         );
 
@@ -165,7 +177,7 @@ const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
     if (isSelected) {
       setSelectedBills(prev => [...prev, {
         bill_id: bill.bill_id,
-        amount_due: bill.amount_due
+        amount_due: getBillAmountDue(bill)
       }]);
     } else {
       setSelectedBills(prev => prev.filter(selected => selected.bill_id !== bill.bill_id));
@@ -367,7 +379,7 @@ const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
                   <div className="flex-1 ds-body-small">
                     <div className="flex justify-between items-center">
                       <span className="ds-text" style={{ fontWeight: 'var(--ds-font-weight-medium)' }}>Bill #{bill.bill_id}</span>
-                      <span className="ds-text-accent-red" style={{ fontWeight: 'var(--ds-font-weight-semibold)' }}>{formatCurrency(bill.amount_due)}</span>
+                      <span className="ds-text-accent-red" style={{ fontWeight: 'var(--ds-font-weight-semibold)' }}>{formatCurrency(getBillAmountDue(bill))}</span>
                     </div>
                     <div className="flex justify-between items-center ds-text-subtle">
                       <span>Due: {formatDate(bill.due_date)}</span>
@@ -407,7 +419,7 @@ const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
                 value={formData.amount}
                 onChange={handleInputChange}
                 min="0.01"
-                step="0.01"
+                step="any"
                 placeholder="Enter amount"
                 className="ds-input"
                 required
@@ -536,7 +548,7 @@ const PaymentForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
               </div>
               <div>
                 <span className="ds-body-small ds-text-subtle" style={{ fontWeight: 'var(--ds-font-weight-medium)', display: 'block' }}>Method:</span>
-                <p className="ds-body ds-text">{paymentResult.payment_method.replace('_', ' ').toUpperCase()}</p>
+                <p className="ds-body ds-text">{(paymentResult.payment_method || 'cash').replace('_', ' ').toUpperCase()}</p>
               </div>
               <div>
                 <span className="ds-body-small ds-text-subtle" style={{ fontWeight: 'var(--ds-font-weight-medium)', display: 'block' }}>Date:</span>

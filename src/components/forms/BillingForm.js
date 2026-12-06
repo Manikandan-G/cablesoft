@@ -20,7 +20,7 @@ const getDefaultDates = (billingType = "postpaid") => {
   };
 };
 
-const BillingForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect }) => {
+const BillingForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect, refreshTrigger = 0 }) => {
   const [subscriber, setSubscriber] = useState(null);
   const [processing, setProcessing] = useState(false);
   const [searchingSubscriber, setSearchingSubscriber] = useState(false);
@@ -74,6 +74,24 @@ const BillingForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
     }
   }, [subscriberCode, handleSubscriberSearch]);
 
+  // Refresh current subscriber balance when bills are edited/deleted in BillingHistoryTable
+  useEffect(() => {
+    if (!refreshTrigger || !lastFetchedCodeRef.current) return;
+    let isMounted = true;
+    DatabaseService.getSubscriberByCode(lastFetchedCodeRef.current)
+      .then((refreshed) => {
+        if (isMounted && refreshed) {
+          setSubscriber(refreshed);
+        }
+      })
+      .catch((err) => {
+        console.error("BillingForm: Error refreshing subscriber:", err);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [refreshTrigger]);
+
   // Auto-search after 350ms pause when user types a valid street-connection code (e.g. 1-7)
   useEffect(() => {
     const trimmed = (searchCode || "").trim();
@@ -113,32 +131,34 @@ const BillingForm = ({ subscriberCode, onSuccess, onError, onSubscriberSelect })
 
       const result = await DatabaseService.createBill(billData);
 
-      if (result) {
-        const created = result.data || result;
-        const formattedResult = {
-          bill_id: created.bill_id || 'Unknown',
-          total_due: created.total_due ?? subscription_amount,
-          credit_applied: created.credit_applied || 0,
-          status: created.status || 'pending',
-        };
-
-        setBillResult(formattedResult);
-        onSuccess && onSuccess(`Bill generated successfully! Bill ID: ${formattedResult.bill_id}`);
-
-        // Reload subscriber so opening_balance reflects the new bill immediately
-        const codeToReload =
-          subscriber.code || `${subscriber.street_id}-${subscriber.connection_id}`;
-        const refreshed = await DatabaseService.getSubscriberByCode(codeToReload);
-        if (refreshed) {
-          setSubscriber(refreshed);
-        }
-
-        // Reset form with local dates matching subscriber's billing type
-        setFormData({
-          ...getDefaultDates(subscriber.billing_type || "postpaid"),
-          notes: "",
-        });
+      if (!result || result.success === false) {
+        throw new Error(result?.error || "Failed to generate bill");
       }
+
+      const created = result.data || result;
+      const formattedResult = {
+        bill_id: created.bill_id || 'Unknown',
+        total_due: created.total_due ?? subscription_amount,
+        credit_applied: created.credit_applied || 0,
+        status: created.status || 'pending',
+      };
+
+      setBillResult(formattedResult);
+      onSuccess && onSuccess(`Bill generated successfully! Bill ID: ${formattedResult.bill_id}`);
+
+      // Reload subscriber so opening_balance reflects the new bill immediately
+      const codeToReload =
+        subscriber.code || `${subscriber.street_id}-${subscriber.connection_id}`;
+      const refreshed = await DatabaseService.getSubscriberByCode(codeToReload);
+      if (refreshed) {
+        setSubscriber(refreshed);
+      }
+
+      // Reset form with local dates matching subscriber's billing type
+      setFormData({
+        ...getDefaultDates(subscriber.billing_type || "postpaid"),
+        notes: "",
+      });
     } catch (error) {
       console.error("BillingForm: Error generating bill:", error);
       onError && onError("Failed to generate bill: " + error.message);

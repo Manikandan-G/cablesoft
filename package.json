@@ -36,7 +36,8 @@
     "dist": "npm run build && electron-builder --publish=never",
     "dist-all": "npm run build && electron-builder --win nsis --linux AppImage --publish=never",
     "cap:sync": "npm run build && npx cap sync android",
-    "cap:open:android": "npx cap open android"
+    "cap:open:android": "npx cap open android",
+    "cap:run:android": "npx cap run android"
   },
   "eslintConfig": {
     "extends": [

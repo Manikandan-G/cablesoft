@@ -28,11 +28,16 @@ const BillSortIcon = ({ field, sortField, sortDirection }) => {
   );
 };
 
+const normalizeDateInput = (val) => {
+  const match = String(val || "").trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : "";
+};
+
 const EditBillForm = ({ bill, onSave, onCancel }) => {
   const [formData, setFormData] = useState({
     subscription_amount: bill.subscription_amount ?? 0,
-    bill_date: String(bill.bill_date || "").split("T")[0],
-    due_date: String(bill.due_date || "").split("T")[0],
+    bill_date: normalizeDateInput(bill.bill_date),
+    due_date: normalizeDateInput(bill.due_date),
     previous_balance: bill.previous_balance ?? 0,
     credit_applied: bill.credit_applied ?? 0,
     status: bill.status || "pending",
@@ -72,7 +77,7 @@ const EditBillForm = ({ bill, onSave, onCancel }) => {
           name="subscription_amount"
           value={formData.subscription_amount}
           onChange={handleInputChange}
-          step="0.01"
+          step="any"
           className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500"
           required
         />
@@ -117,7 +122,7 @@ const EditBillForm = ({ bill, onSave, onCancel }) => {
             name="previous_balance"
             value={formData.previous_balance}
             onChange={handleInputChange}
-            step="0.01"
+            step="any"
             className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500"
           />
         </div>
@@ -130,7 +135,7 @@ const EditBillForm = ({ bill, onSave, onCancel }) => {
             name="credit_applied"
             value={formData.credit_applied}
             onChange={handleInputChange}
-            step="0.01"
+            step="any"
             className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500"
           />
         </div>
@@ -165,7 +170,7 @@ const EditBillForm = ({ bill, onSave, onCancel }) => {
   );
 };
 
-const BillingHistoryTable = ({ subscriberCode, onError, refreshTrigger }) => {
+const BillingHistoryTable = ({ subscriberCode, onSuccess, onError, refreshTrigger }) => {
   const [subscriber, setSubscriber] = useState(null);
   const [bills, setBills] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -268,10 +273,18 @@ const BillingHistoryTable = ({ subscriberCode, onError, refreshTrigger }) => {
 
   const handleEditBill = async (billData) => {
     try {
-      await DatabaseService.updateBill(editingBill.bill_id, billData);
+      const result = await DatabaseService.updateBill(editingBill.bill_id, billData);
+      if (result && result.success === false) {
+        throw new Error(result.error || "Failed to update bill");
+      }
+      const editedId = editingBill.bill_id;
       setEditingBill(null);
-      loadBillHistory(); // Refresh the bill list
-      onError && onError(null); // Clear any previous errors
+      loadBillHistory();
+      if (onSuccess) {
+        onSuccess(`Bill #${editedId} updated successfully`);
+      } else {
+        onError && onError(null);
+      }
     } catch (error) {
       console.error("Error updating bill:", error);
       onError && onError("Failed to update bill: " + error.message);
@@ -280,10 +293,17 @@ const BillingHistoryTable = ({ subscriberCode, onError, refreshTrigger }) => {
 
   const handleDeleteBill = async (billId) => {
     try {
-      await DatabaseService.deleteBill(billId);
+      const result = await DatabaseService.deleteBill(billId);
+      if (result && result.success === false) {
+        throw new Error(result.error || "Failed to delete bill");
+      }
       setDeleteConfirm(null);
-      loadBillHistory(); // Refresh the bill list
-      onError && onError(null); // Clear any previous errors
+      loadBillHistory();
+      if (onSuccess) {
+        onSuccess(`Bill #${billId} deleted successfully`);
+      } else {
+        onError && onError(null);
+      }
     } catch (error) {
       console.error("Error deleting bill:", error);
       onError && onError("Failed to delete bill: " + error.message);

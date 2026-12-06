@@ -28,7 +28,12 @@ const PaymentSortIcon = ({ field, sortField, sortDirection }) => {
   );
 };
 
-const PaymentHistoryTable = ({ subscriberCode, onError, refreshTrigger }) => {
+const normalizeDateInput = (val) => {
+  const match = String(val || "").trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : "";
+};
+
+const PaymentHistoryTable = ({ subscriberCode, onSuccess, onError, refreshTrigger }) => {
   const [subscriber, setSubscriber] = useState(null);
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -165,33 +170,31 @@ const PaymentHistoryTable = ({ subscriberCode, onError, refreshTrigger }) => {
     }
 
     try {
-      console.log("PaymentHistoryTable: Deleting payment", payment.payment_id);
       await DatabaseService.deletePayment(payment.payment_id);
-      
-      // Refresh payment history
       loadPaymentHistory();
-      
-      console.log("PaymentHistoryTable: Payment deleted successfully");
+      if (onSuccess) {
+        onSuccess(`Payment #${payment.payment_id} deleted successfully`);
+      }
     } catch (error) {
       console.error("PaymentHistoryTable: Error deleting payment:", error);
-      onError && onError("Failed to delete payment");
+      onError && onError("Failed to delete payment: " + (error?.message || "Unknown error"));
     }
   };
 
   const handleSavePayment = async (paymentData) => {
     try {
-      console.log("PaymentHistoryTable: Saving payment", editingPayment.payment_id, paymentData);
-      await DatabaseService.updatePayment(editingPayment.payment_id, paymentData);
-      
-      // Close modal and refresh data
+      const editedId = editingPayment.payment_id;
+      await DatabaseService.updatePayment(editedId, paymentData);
+
       setShowEditModal(false);
       setEditingPayment(null);
       loadPaymentHistory();
-      
-      console.log("PaymentHistoryTable: Payment updated successfully");
+      if (onSuccess) {
+        onSuccess(`Payment #${editedId} updated successfully`);
+      }
     } catch (error) {
       console.error("PaymentHistoryTable: Error updating payment:", error);
-      onError && onError("Failed to update payment");
+      onError && onError("Failed to update payment: " + (error?.message || "Unknown error"));
     }
   };
 
@@ -440,7 +443,7 @@ const PaymentHistoryTable = ({ subscriberCode, onError, refreshTrigger }) => {
 const EditPaymentForm = ({ payment, onSave, onCancel }) => {
   const [formData, setFormData] = useState({
     amount: payment.amount,
-    payment_date: String(payment.payment_date || '').split('T')[0],
+    payment_date: normalizeDateInput(payment.payment_date),
     payment_method: payment.payment_method || 'cash',
     notes: payment.notes || ''
   });
@@ -475,7 +478,7 @@ const EditPaymentForm = ({ payment, onSave, onCancel }) => {
           type="number"
           name="amount"
           min="0.01"
-          step="0.01"
+          step="any"
           value={formData.amount}
           onChange={handleChange}
           className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
