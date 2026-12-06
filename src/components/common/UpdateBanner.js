@@ -262,13 +262,13 @@ const UpdateBanner = () => {
         )}
 
         {status === "downloading" && (
-          <div className="flex items-center gap-3 flex-1 max-w-md">
-            <span className="text-xs font-medium whitespace-nowrap ads-tabular">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 flex-1 w-full min-w-0 max-w-full sm:max-w-lg">
+            <span className="text-xs font-medium ads-tabular truncate">
               Downloading v{availableVersion}: {percent}% ({formatBytes(transferred)} / {formatBytes(total)})
             </span>
             <div
-              className="flex-1 h-2 rounded-full overflow-hidden min-w-[100px]"
-              style={{ backgroundColor: "rgba(0,0,0,0.12)" }}
+              className="w-full sm:flex-1 h-2 rounded-full overflow-hidden min-w-0"
+              style={{ backgroundColor: "var(--ds-background-neutral-hovered)" }}
             >
               <div
                 className="h-full rounded-full transition-all duration-200"
